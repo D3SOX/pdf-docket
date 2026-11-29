@@ -129,7 +129,7 @@ fun AppRoot(
     val entryDecorators: List<NavEntryDecorator<NavKey>> = listOf(
         rememberSaveableStateHolderNavEntryDecorator(rememberSaveableStateHolder()),
         rememberViewModelStoreNavEntryDecorator(),
-        remember { roundedWhileLeaving() },
+        remember { opaqueScreens() },
     )
 
     CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
