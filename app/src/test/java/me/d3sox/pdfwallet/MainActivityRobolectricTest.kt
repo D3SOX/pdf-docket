@@ -408,7 +408,12 @@ class MainActivityRobolectricTest {
         menus[listMenu].performClick()
         composeRule.onNodeWithText(context.getString(R.string.archive)).performClick()
 
-        composeRule.onNodeWithText(context.getString(R.string.archive_empty_title)).assertIsDisplayed()
+        // the archived documents load in the background
+        val archiveEmpty = context.getString(R.string.archive_empty_title)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText(archiveEmpty)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(archiveEmpty).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.choose_document)).assertIsDisplayed()
     }
 
