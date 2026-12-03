@@ -128,6 +128,8 @@
     <string name="document_position">Dokument %1$d/%2$d</string>
     <string name="page_position">Lehekülg %1$d/%2$d</string>
     <string name="barcode_position">Triipkood %1$d/%2$d</string>
+    <string name="choose_barcodes">Vali triipkoodid</string>
+    <string name="choose_barcodes_description">Vali triipkoodid, mida selle dokumendi juures näidatakse.</string>
     <string name="tags">Sildid</string>
     <string name="rename">Nimeta ümber</string>
     <string name="no_tags">Silte veel pole</string>

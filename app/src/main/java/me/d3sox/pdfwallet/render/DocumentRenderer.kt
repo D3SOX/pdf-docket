@@ -28,14 +28,33 @@ private fun thumbnailKey(id: String) = "thumb-$id"
 
 private fun pageKey(id: String, pageIndex: Int) = "page-$id-$pageIndex"
 
-data class PageBarcode(val pageIndex: Int, val bitmap: Bitmap)
+/**
+ * [key] identifies the barcode within its document, [preferred] is true for the barcodes of the preferred format
+ * of their page, which are shown unless others are chosen.
+ */
+data class PageBarcode(val pageIndex: Int, val bitmap: Bitmap, val key: String, val preferred: Boolean = true)
 
 /**
+ * All barcodes [found] in a document, of which [barcodes] are shown: the ones with the [chosen] keys,
+ * or the preferred ones if none are chosen or none of the chosen ones are found.
  * [complete] is false while later pages are still being scanned.
  */
-data class BarcodeScan(val pageCount: Int, val barcodes: List<PageBarcode>, val complete: Boolean = true) {
+data class BarcodeScan(
+    val pageCount: Int,
+    val found: List<PageBarcode>,
+    val complete: Boolean = true,
+    val chosen: Set<String> = emptySet(),
+) {
+    // a chosen barcode may still be found on a later page
+    val barcodes: List<PageBarcode> = found.filter { it.key in chosen }
+        .ifEmpty { if (chosen.isEmpty() || complete) found.filter { it.preferred } else emptyList() }
+
     val hasSeveralBarcodesPerPage: Boolean
         get() = barcodes.groupingBy { it.pageIndex }.eachCount().any { it.value > 1 }
+
+    /** Whether there are other barcodes to choose from than the shown ones */
+    val hasChoice: Boolean
+        get() = found.size > 1
 }
 
 /**
@@ -115,7 +134,9 @@ class DocumentRenderer @Inject constructor(
                             generateNewBarcode = generateNewBarcode,
                         )
                         if (!found.complete) allPagesScanned = false
-                        barcodes += found.bitmaps.map { PageBarcode(pageIndex, it) }
+                        barcodes += found.barcodes.map {
+                            PageBarcode(pageIndex, it.bitmap, key = "$pageIndex-${it.key}", it.preferred)
+                        }
                         if (cache.get(pageKey(id, pageIndex)) == null) {
                             cache.put(pageKey(id, pageIndex), page.scaleToWidth(maxPageWidth))
                         }

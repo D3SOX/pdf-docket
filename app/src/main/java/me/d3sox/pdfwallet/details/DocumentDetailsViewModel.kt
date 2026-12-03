@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -43,8 +44,10 @@ class DocumentDetailsViewModel @AssistedInject constructor(
         emitAll(filter.documentList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    fun scanBarcodes(id: String, settings: AppSettings): Flow<BarcodeScan> =
+    /** The scan of the document with its [chosen] barcodes */
+    fun scanBarcodes(id: String, settings: AppSettings, chosen: Set<String>): Flow<BarcodeScan> =
         renderer.scanBarcodes(id, settings.barcodeSearchMode, settings.generateNewBarcode)
+            .map { it.copy(chosen = chosen) }
 
     suspend fun page(id: String, pageIndex: Int): Bitmap? = renderer.page(id, pageIndex)
 

@@ -11,12 +11,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import javax.inject.Inject
 
 private const val BARCODE_SIZE = 400
 private const val RENDER_MULTIPLIER = 10
 private const val BARCODE_FOREGROUND_COLOR = 0xff000000.toInt()
 private const val BARCODE_BACKGROUND_COLOR = 0xffffffff.toInt()
+private const val KEY_HASH_BYTES = 8
 
 private val preferredPriority = listOf(
     ZxingCpp.BarcodeFormat.Aztec,
@@ -53,18 +55,30 @@ private val readerOptions = ZxingCpp.ReaderOptions(
 private data class BarcodeHit(
     val result: ZxingCpp.Result,
     val cropRect: Rect
-)
+) {
+    val key: String by lazy {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(result.rawBytes)
+        digest.update(result.text.toByteArray())
+        // shortened, a page has only a few barcodes
+        "${result.format.name}-${digest.digest().take(KEY_HASH_BYTES).joinToString("") { "%02x".format(it) }}"
+    }
+}
+
+/**
+ * [key] identifies the barcode by its format and content, so it's the same whether it's cropped out or created anew.
+ * [preferred] is true for the barcodes of the preferred format of their page, e.g. a ticket code
+ * instead of an advertisement.
+ */
+public data class FoundBarcode(val bitmap: Bitmap, val key: String, val preferred: Boolean)
 
 /**
  * [complete] is false if a part of the page couldn't be searched, e.g. for lack of memory.
  */
-public data class PageBarcodes(val bitmaps: List<Bitmap>, val complete: Boolean)
+public data class PageBarcodes(val barcodes: List<FoundBarcode>, val complete: Boolean)
 
 public interface BarcodeRenderer {
-    /**
-     * Returns the barcodes of the page in reading order. When a page contains different formats,
-     * only the ones of the preferred format are returned, e.g. a ticket code instead of an advertisement.
-     */
+    /** Returns the barcodes of the page in reading order. */
     public suspend fun getBarcodes(
         document: Bitmap,
         tryExtraHard: Boolean,
@@ -85,24 +99,20 @@ internal class BarcodeRendererImpl @Inject constructor(
         val results = document.getCropRectangles(tryExtraHard).map { cropRect ->
             async { document.readBarcodes(cropRect) }
         }.awaitAll()
-        val bitmaps = results.filterNotNull().flatten().preferred().mapNotNull { hit ->
+        val hits = results.filterNotNull().flatten()
+            // the overlapping crop rectangles find the same barcode several times
+            .distinctBy { it.key }
+            .sortedWith(compareBy({ it.top }, { it.left }))
+        val preferredPriority = hits.minOfOrNull { it.result.format.priority() }
+        val barcodes = hits.mapNotNull { hit ->
             if (!isActive) return@withContext PageBarcodes(emptyList(), complete = false)
             encodeBarcodeAsBitmap(
                 hit = hit,
                 source = document,
                 generateNewBarcode = generateNewBarcode
-            )
+            )?.let { FoundBarcode(it, hit.key, preferred = hit.result.format.priority() == preferredPriority) }
         }
-        PageBarcodes(bitmaps, complete = results.none { it == null })
-    }
-
-    private fun List<BarcodeHit>.preferred(): List<BarcodeHit> {
-        if (isEmpty()) return this
-        val preferredPriority = minOf { it.result.format.priority() }
-        return filter { it.result.format.priority() == preferredPriority }
-            // the overlapping crop rectangles find the same barcode several times
-            .distinctBy { it.result.format to it.result.rawBytes.toList() }
-            .sortedWith(compareBy({ it.top }, { it.left }))
+        PageBarcodes(barcodes, complete = results.none { it == null })
     }
 
     /** Returns null if the search failed. */

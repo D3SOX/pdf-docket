@@ -42,4 +42,8 @@ data class Certificate(
      * The time of the reminder, in minutes of the day, or null for the morning
      */
     @ColumnInfo(name = "reminderTime") val reminderTime: Int? = null,
+    /**
+     * The keys of the barcodes the user chose to show, one per line, empty to show the preferred ones
+     */
+    @ColumnInfo(name = "chosenBarcodes", defaultValue = "") val chosenBarcodes: String = "",
 )

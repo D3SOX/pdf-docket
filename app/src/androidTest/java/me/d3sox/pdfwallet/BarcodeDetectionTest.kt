@@ -99,7 +99,21 @@ class BarcodeDetectionTest {
             drawBitmap(qr("BB"), 700f, 100f, null)
         }
 
-        barcodeRenderer.getBarcodes(page, tryExtraHard = false, generateNewBarcode = false).bitmaps.size shouldBe 2
+        barcodeRenderer.getBarcodes(page, tryExtraHard = false, generateNewBarcode = false).barcodes.size shouldBe 2
+    }
+
+    @Test
+    fun otherFormats_areFoundButNotPreferred() = runTest {
+        // the bar code below the QR code
+        val page = createBitmap(800, 900).apply { eraseColor(Color.WHITE) }
+        Canvas(page).apply {
+            drawBitmap(ZxingCpp.encodeAsBitmap("ticket", ZxingCpp.BarcodeFormat.QRCode, 400, 400), 200f, 50f, null)
+            drawBitmap(ZxingCpp.encodeAsBitmap("12345", ZxingCpp.BarcodeFormat.Code128, 400, 150), 200f, 650f, null)
+        }
+
+        val barcodes = barcodeRenderer.getBarcodes(page, tryExtraHard = false, generateNewBarcode = false).barcodes
+        barcodes.map { it.preferred } shouldBe listOf(true, false)
+        barcodes.map { it.key.substringBefore('-') } shouldBe listOf("QRCode", "Code128")
     }
 
     @Test

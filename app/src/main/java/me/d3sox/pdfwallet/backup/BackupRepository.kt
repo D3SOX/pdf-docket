@@ -163,6 +163,8 @@ class BackupRepository @Inject constructor(
                         ?.let { LocalDate.parse(it).toEpochDay() },
                     reminderTime = json.optString("reminderTime").takeIf { it.isNotEmpty() }
                         ?.let { LocalTime.parse(it).get(MINUTE_OF_DAY) },
+                    // added in 1.15.0
+                    chosenBarcodes = json.optJSONArray("chosenBarcodes")?.strings().orEmpty().joinToString("\n"),
                 )
             )
             tagDao.insertCrossRefs(
@@ -188,6 +190,7 @@ class BackupRepository @Inject constructor(
                         .put("note", document.note)
                         .putOpt("reminderDate", document.reminder?.date?.toString())
                         .putOpt("reminderTime", document.reminder?.time?.toString())
+                        .put("chosenBarcodes", JSONArray(document.chosenBarcodes.toList()))
                 }
             ),
         )
