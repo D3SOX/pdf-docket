@@ -13,18 +13,26 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.ceil
 
 private const val BARCODE_SIZE = 400
 private const val RENDER_MULTIPLIER = 10
 private const val BARCODE_FOREGROUND_COLOR = 0xff000000.toInt()
 private const val BARCODE_BACKGROUND_COLOR = 0xffffffff.toInt()
 private const val KEY_HASH_BYTES = 8
+private const val CROP_PADDING = 0.1f
+// zxing-cpp's position of a linear code missed up to 2% of the bar height in the sample codes
+private const val LINEAR_BAR_MARGIN = 0.03f
 
-private val preferredPriority = listOf(
+private val matrixFormats = listOf(
     ZxingCpp.BarcodeFormat.Aztec,
     ZxingCpp.BarcodeFormat.DataMatrix,
     ZxingCpp.BarcodeFormat.PDF417,
     ZxingCpp.BarcodeFormat.QRCode,
+)
+
+private val linearFormats = listOf(
     ZxingCpp.BarcodeFormat.UPCA,
     ZxingCpp.BarcodeFormat.UPCE,
     ZxingCpp.BarcodeFormat.EAN8,
@@ -36,11 +44,19 @@ private val preferredPriority = listOf(
     ZxingCpp.BarcodeFormat.ITF,
 )
 
+private val preferredPriority = matrixFormats + linearFormats
+
 /**
  * Results may report a specific variant (e.g. a QR code model) of a requested format family.
  */
 private fun ZxingCpp.BarcodeFormat.priority(): Int =
     preferredPriority.indexOfFirst { name.startsWith(it.name) }.takeIf { it >= 0 } ?: Int.MAX_VALUE
+
+/** The low byte of a format's value is its symbology, e.g. Code 39 for PZN codes */
+private val ZxingCpp.BarcodeFormat.symbology: Int
+    get() = value and 0xff
+
+private fun ZxingCpp.BarcodeFormat.isLinear(): Boolean = linearFormats.any { it.symbology == symbology }
 
 private val readerOptions = ZxingCpp.ReaderOptions(
     formats = preferredPriority.toSet(),
@@ -226,7 +242,7 @@ internal class BarcodeRendererImpl @Inject constructor(
         )
     }
 
-    @Suppress("ReturnCount", "MagicNumber")
+    @Suppress("ReturnCount")
     private fun cropBarcodeBoundingBox(
         source: Bitmap,
         hit: BarcodeHit
@@ -255,8 +271,18 @@ internal class BarcodeRendererImpl @Inject constructor(
 
         if (minX >= maxX || minY >= maxY) return null
 
-        val padX = ((maxX - minX) * 0.1f).toInt()
-        val padY = ((maxY - minY) * 0.1f).toInt()
+        var padX = ((maxX - minX) * CROP_PADDING).toInt()
+        var padY = ((maxY - minY) * CROP_PADDING).toInt()
+        if (hit.result.format.isLinear()) {
+            // The position spans the bars only, so padding across them would cut through the digits printed
+            // next to them. Only a small margin is kept, as the bars reach a bit beyond the scanned rows.
+            val horizontal = abs(pos.topRight.x - pos.topLeft.x) >= abs(pos.topRight.y - pos.topLeft.y)
+            if (horizontal) {
+                padY = ceil((maxY - minY) * LINEAR_BAR_MARGIN).toInt()
+            } else {
+                padX = ceil((maxX - minX) * LINEAR_BAR_MARGIN).toInt()
+            }
+        }
 
         val left = (minX - padX).coerceAtLeast(0)
         val top = (minY - padY).coerceAtLeast(0)
