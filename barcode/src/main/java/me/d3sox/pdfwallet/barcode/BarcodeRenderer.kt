@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.ceil
 
 private const val BARCODE_SIZE = 400
 private const val RENDER_MULTIPLIER = 10
@@ -51,7 +52,11 @@ private val preferredPriority = matrixFormats + linearFormats
 private fun ZxingCpp.BarcodeFormat.priority(): Int =
     preferredPriority.indexOfFirst { name.startsWith(it.name) }.takeIf { it >= 0 } ?: Int.MAX_VALUE
 
-private fun ZxingCpp.BarcodeFormat.isLinear(): Boolean = linearFormats.any { name.startsWith(it.name) }
+/** The low byte of a format's value is its symbology, e.g. Code 39 for PZN codes */
+private val ZxingCpp.BarcodeFormat.symbology: Int
+    get() = value and 0xff
+
+private fun ZxingCpp.BarcodeFormat.isLinear(): Boolean = linearFormats.any { it.symbology == symbology }
 
 private val readerOptions = ZxingCpp.ReaderOptions(
     formats = preferredPriority.toSet(),
@@ -273,9 +278,9 @@ internal class BarcodeRendererImpl @Inject constructor(
             // next to them. Only a small margin is kept, as the bars reach a bit beyond the scanned rows.
             val horizontal = abs(pos.topRight.x - pos.topLeft.x) >= abs(pos.topRight.y - pos.topLeft.y)
             if (horizontal) {
-                padY = ((maxY - minY) * LINEAR_BAR_MARGIN).toInt()
+                padY = ceil((maxY - minY) * LINEAR_BAR_MARGIN).toInt()
             } else {
-                padX = ((maxX - minX) * LINEAR_BAR_MARGIN).toInt()
+                padX = ceil((maxX - minX) * LINEAR_BAR_MARGIN).toInt()
             }
         }
 
