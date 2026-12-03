@@ -536,10 +536,12 @@ private fun PagesPager(
             }
         }
         if (state.pageCount > 1) {
+            // choosing fewer barcodes removes pages before the pager moves off them
+            val current = state.currentPage.coerceAtMost(state.pageCount - 1)
             PageIndicator(
-                current = state.currentPage,
+                current = current,
                 count = state.pageCount,
-                label = pageLabel(state.currentPage),
+                label = pageLabel(current),
                 numbered = indicator == PageIndicatorStyle.NUMBERED_DOTS,
                 onSelect = { scope.launch { state.animateScrollToPage(it) } },
             )
