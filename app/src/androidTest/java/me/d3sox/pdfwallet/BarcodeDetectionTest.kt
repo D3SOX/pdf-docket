@@ -1,6 +1,7 @@
 package me.d3sox.pdfwallet
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.graphics.createBitmap
@@ -77,6 +78,24 @@ class BarcodeDetectionTest {
         )
         val missed = samples.filter { barcodeCount(it) == 0 }
         missed.shouldBeEmpty()
+    }
+
+    @Test
+    fun linearCodes_areCroppedWithoutTheirText() = runTest {
+        // a blank first and last row means the bars end within the crop and no text below them is cut through,
+        // except for EAN and UPC codes, whose guard bars reach down between the digits
+        val samples = listOf("codabar.pdf", "code128.pdf", "code39.pdf", "code93.pdf", "itf.pdf")
+        val cut = samples.filter { asset ->
+            val crop = renderer.scanBarcodes(document(asset), BarcodeSearchMode.EXTENDED, generateNewBarcode = false)
+                .last().barcodes.single().bitmap
+            listOf(0, crop.height - 1).any { y -> (0 until crop.width).any { x -> crop.isDark(x, y) } }
+        }
+        cut.shouldBeEmpty()
+    }
+
+    private fun Bitmap.isDark(x: Int, y: Int): Boolean {
+        val color = getPixel(x, y)
+        return Color.red(color) + Color.green(color) + Color.blue(color) < 3 * 128
     }
 
     @Test
