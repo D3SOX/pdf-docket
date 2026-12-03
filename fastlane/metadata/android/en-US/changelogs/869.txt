@@ -1,0 +1,3 @@
+- Choose which barcodes a document shows, including ones of other formats. The choice is saved, backed up and used by widgets.
+- 1D barcodes are cropped cleanly without cutting through the digits below the bars.
+- Pages now slide away with your finger during the predictive back gesture.
