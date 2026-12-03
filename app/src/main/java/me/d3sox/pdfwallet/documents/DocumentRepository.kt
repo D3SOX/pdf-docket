@@ -53,6 +53,7 @@ class DocumentRepository @Inject constructor(
                         val time = it.certificate.reminderTime?.toLong()
                         Reminder(LocalDate.ofEpochDay(date), time?.let { LocalTime.MIN.with(MINUTE_OF_DAY, time) })
                     },
+                    chosenBarcodes = barcodeKeys(it.certificate.chosenBarcodes),
                 )
             }
         }
@@ -123,6 +124,14 @@ class DocumentRepository @Inject constructor(
     suspend fun rename(id: String, name: String) = certificateDao.updateName(id, name)
 
     suspend fun setNote(id: String, note: String) = certificateDao.updateNote(id, note)
+
+    suspend fun chosenBarcodes(id: String): Set<String> = barcodeKeys(certificateDao.chosenBarcodes(id).orEmpty())
+
+    private fun barcodeKeys(lines: String) = lines.lines().filter(String::isNotEmpty).toSet()
+
+    /** empty to show the preferred barcodes */
+    suspend fun chooseBarcodes(id: String, keys: Set<String>) =
+        certificateDao.updateChosenBarcodes(id, keys.joinToString("\n"))
 
     /** @see CertificateDao.reorder */
     suspend fun reorder(ids: List<String>) = certificateDao.reorder(ids)

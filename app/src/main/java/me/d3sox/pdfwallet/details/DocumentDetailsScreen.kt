@@ -74,6 +74,7 @@ import me.d3sox.pdfwallet.ui.components.action
 import me.d3sox.pdfwallet.ui.components.checkable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -134,8 +135,8 @@ fun DocumentDetailsScreen(
         // a blocking call to the system
         withContext(Dispatchers.IO) { context.addRecentShortcut(shown.id, shown.name) }
     }
-    // only whether barcodes were found, the scans themselves are cached by the renderer
-    val hasBarcodes = remember { mutableStateMapOf<String, Boolean>() }
+    // only what the scans found, the scans themselves are cached by the renderer
+    val scanned = remember { mutableStateMapOf<String, ScanSummary>() }
     var showPdf by rememberSaveable { mutableStateOf(false) }
     val viewMode = when {
         settings.splitScreen -> ViewMode.BOTH
@@ -143,8 +144,10 @@ fun DocumentDetailsScreen(
         else -> ViewMode.BARCODE
     }
     var dialog by rememberSaveable(stateSaver = DocumentDialog.Saver) { mutableStateOf<DocumentDialog?>(null) }
+    // the id of the document whose barcodes are being chosen
+    var choosingBarcodesOf by rememberSaveable { mutableStateOf<String?>(null) }
     // documents without barcodes only show the PDF
-    val barcodeViewMode = viewMode.takeIf { hasBarcodes[current.id] == true }
+    val barcodeViewMode = viewMode.takeIf { scanned[current.id]?.hasBarcodes == true }
     val onViewModeSelect: (ViewMode) -> Unit = { mode ->
         showPdf = mode == ViewMode.PDF
         vm.onSplitScreenChange(mode == ViewMode.BOTH)
@@ -206,6 +209,8 @@ fun DocumentDetailsScreen(
                         actions = DetailsMenuActions(
                             onToggleHalfSizeBarcodes = vm::onToggleHalfSizeBarcodes,
                             onDialog = { dialog = it },
+                            onChooseBarcodes = { choosingBarcodesOf = current.id }
+                                .takeIf { scanned[current.id]?.hasChoice == true },
                         ),
                     )
                 },
@@ -239,7 +244,7 @@ fun DocumentDetailsScreen(
                     settings = settings,
                     invertColors = isDarkTheme && settings.invertPdfColors,
                     vm = vm,
-                    onScanned = { hasBarcodes[document.id] = it.barcodes.isNotEmpty() },
+                    onScanned = { scanned[document.id] = ScanSummary(it.barcodes.isNotEmpty(), it.hasChoice) },
                     onViewModeSelect = onViewModeSelect.takeIf { settings.showViewModeBar },
                 )
             }
@@ -253,11 +258,37 @@ fun DocumentDetailsScreen(
         editor = vm.editor,
         onDismiss = { dialog = null },
     )
+    ChooseBarcodesDialogHost(
+        document = list?.all?.firstOrNull { it.id == choosingBarcodesOf },
+        settings = settings,
+        vm = vm,
+        onDismiss = { choosingBarcodesOf = null },
+    )
 }
+
+/** Closes once the [document] is deleted */
+@Composable
+private fun ChooseBarcodesDialogHost(
+    document: Document?,
+    settings: AppSettings,
+    vm: DocumentDetailsViewModel,
+    onDismiss: () -> Unit,
+) {
+    document ?: return
+    ChooseBarcodesDialog(
+        load = { vm.scanBarcodes(document.id, settings, document.chosenBarcodes).lastOrNull() },
+        onConfirm = { vm.editor.chooseBarcodes(document.id, it) },
+        onDismiss = onDismiss,
+    )
+}
+
+private data class ScanSummary(val hasBarcodes: Boolean, val hasChoice: Boolean)
 
 private class DetailsMenuActions(
     val onToggleHalfSizeBarcodes: () -> Unit,
     val onDialog: (DocumentDialog) -> Unit,
+    /** null if there's no other barcode to choose */
+    val onChooseBarcodes: (() -> Unit)?,
 )
 
 @Composable
@@ -285,6 +316,9 @@ private fun DetailsOverflowMenu(
             showShare = false,
         ) {
             group {
+                actions.onChooseBarcodes?.let {
+                    action(R.string.choose_barcodes, R.drawable.qr_code_24, onDismiss, it)
+                }
                 checkable(
                     text = { stringResource(R.string.preference_half_size_barcodes) },
                     checked = settings.halfSizeBarcodes,
@@ -319,8 +353,14 @@ private fun DocumentPage(
     onScanned: (BarcodeScan) -> Unit,
     onViewModeSelect: ((ViewMode) -> Unit)?,
 ) {
-    val scan by produceState<BarcodeScan?>(null, document.id, settings.barcodeSearchMode, settings.generateNewBarcode) {
-        vm.scanBarcodes(document.id, settings).collect {
+    val scan by produceState<BarcodeScan?>(
+        null,
+        document.id,
+        settings.barcodeSearchMode,
+        settings.generateNewBarcode,
+        document.chosenBarcodes,
+    ) {
+        vm.scanBarcodes(document.id, settings, document.chosenBarcodes).collect {
             value = it
             onScanned(it)
         }
@@ -395,8 +435,8 @@ private fun DocumentPages(
         settings.showPageNumbers -> PageIndicatorStyle.NUMBERED_DOTS
         else -> PageIndicatorStyle.DOTS
     }
-    // the indices of the barcodes that are turned by 90°
-    val rotated = remember { mutableStateMapOf<Int, Boolean>() }
+    // the keys of the barcodes that are turned by 90°
+    val rotated = remember { mutableStateMapOf<String, Boolean>() }
     val barcodes = @Composable {
         BarcodesPager(result, barcodePager, indicator, settings.halfSizeBarcodes, rotated)
     }
@@ -404,7 +444,7 @@ private fun DocumentPages(
     val indicatorHeight = if (result.barcodes.size > 1) pageIndicatorHeight() else 0.dp
     val halfSize = settings.halfSizeBarcodes
     val aspectRatios = {
-        scan().barcodes.mapIndexed { index, barcode -> barcode.aspectRatio(rotated[index] == true) }
+        scan().barcodes.map { barcode -> barcode.aspectRatio(rotated[barcode.key] == true) }
     }
     when {
         // the PDF couldn't be opened at all
@@ -435,7 +475,7 @@ private fun BarcodesPager(
     state: PagerState,
     indicator: PageIndicatorStyle,
     halfSize: Boolean,
-    rotated: MutableMap<Int, Boolean>,
+    rotated: MutableMap<String, Boolean>,
 ) {
     PagesPager(
         state = state,
@@ -448,8 +488,9 @@ private fun BarcodesPager(
             }
         },
     ) {
-        BarcodeView(scan.barcodes[it], halfSize, rotated = rotated[it] == true) {
-            rotated[it] = rotated[it] != true
+        val barcode = scan.barcodes[it]
+        BarcodeView(barcode, halfSize, rotated = rotated[barcode.key] == true) {
+            rotated[barcode.key] = rotated[barcode.key] != true
         }
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.d3sox.pdfwallet.barcode.BarcodeRenderer
+import me.d3sox.pdfwallet.barcode.FoundBarcode
 import me.d3sox.pdfwallet.barcode.PageBarcodes
 import me.d3sox.pdfwallet.barcode.di.BarcodeModule
 import me.d3sox.pdfwallet.render.BarcodeScanStore
@@ -46,7 +47,10 @@ class BarcodeScanStoreTest {
     @JvmField
     val barcodeRenderer: BarcodeRenderer = object : BarcodeRenderer {
         override suspend fun getBarcodes(document: Bitmap, tryExtraHard: Boolean, generateNewBarcode: Boolean) =
-            PageBarcodes(listOf(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)), complete = searchCompletes)
+            PageBarcodes(
+                listOf(FoundBarcode(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888), "QRCode-1", preferred = true)),
+                complete = searchCompletes,
+            )
                 .also { searches++ }
     }
 

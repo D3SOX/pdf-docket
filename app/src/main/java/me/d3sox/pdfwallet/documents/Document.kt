@@ -17,4 +17,6 @@ data class Document(
     /** empty if there is none */
     val note: String = "",
     val reminder: Reminder? = null,
+    /** the keys of the barcodes to show, empty for the preferred ones */
+    val chosenBarcodes: Set<String> = emptySet(),
 )

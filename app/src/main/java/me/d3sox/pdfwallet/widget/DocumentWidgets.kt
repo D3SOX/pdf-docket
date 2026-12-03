@@ -94,14 +94,17 @@ class DocumentWidgets @Inject constructor(
     }
 
     /**
-     * Updates the widgets when a document is renamed or deleted, the app lock is turned on or off,
-     * or barcodes are searched differently, and a document's widgets once its barcodes were found, until cancelled.
+     * Updates the widgets when a document is renamed or deleted or its barcodes are chosen, the app lock is turned
+     * on or off, or barcodes are searched differently, and a document's widgets once its barcodes were found,
+     * until cancelled.
      */
     suspend fun updateOnChanges() = coroutineScope {
         // e.g. one that took too long to search for its widget was opened, so the widget can show its barcode
         launch { renderer.savedScans.collect { update(widgetIds(it)) } }
         combine(
-            documentRepository.documents.map { documents -> documents.associate { it.id to it.name } },
+            documentRepository.documents.map { documents ->
+                documents.associate { it.id to (it.name to it.chosenBarcodes) }
+            },
             settingsRepository.settings.map {
                 Triple(it.requireAuthentication, it.barcodeSearchMode, it.generateNewBarcode)
             },
@@ -140,7 +143,7 @@ class DocumentWidgets @Inject constructor(
         val name = documentRepository.name(documentId)
         // the home screen shows the widget without unlocking the app
         val image = if (name != null && !requireAuthentication) {
-            image(widgetId, documentId, searchDeadline)
+            image(widgetId, documentId, documentRepository.chosenBarcodes(documentId), searchDeadline)
                 // the app lock may have been turned on while rendering
                 ?.takeUnless { settingsRepository.settings.first().requireAuthentication }
         } else {
@@ -177,6 +180,7 @@ class DocumentWidgets @Inject constructor(
     private suspend fun image(
         widgetId: Int,
         documentId: String,
+        chosenBarcodes: Set<String>,
         searchDeadline: TimeSource.Monotonic.ValueTimeMark,
     ): WidgetImage? {
         val settings = settingsRepository.settings.first()
@@ -187,10 +191,12 @@ class DocumentWidgets @Inject constructor(
         val scan = if (searchTime.isPositive()) {
             withTimeoutOrNull(searchTime) {
                 renderer.scanBarcodes(documentId, settings.barcodeSearchMode, settings.generateNewBarcode)
+                    .map { it.copy(chosen = chosenBarcodes) }
                     .first { it.complete || it.barcodes.isNotEmpty() }
             }
         } else {
             renderer.savedScan(documentId, settings.barcodeSearchMode, settings.generateNewBarcode)
+                ?.copy(chosen = chosenBarcodes)
         }
         val barcode = scan?.barcodes?.firstOrNull()
         return if (barcode != null) {

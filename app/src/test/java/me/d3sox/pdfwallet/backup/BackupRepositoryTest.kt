@@ -84,7 +84,7 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun restore_bringsBackDocumentsNamesDatesTagsOrderArchiveNotesAndReminders() = runTest {
+    fun restore_bringsBackDocumentsNamesDatesTagsOrderArchiveNotesRemindersAndChosenBarcodes() = runTest {
         documentRepository.updateTag(Tag(documentRepository.createTag("Travel"), "Travel", TagIcon.TRAIN.name))
         documentRepository.createTag("Unused")
         addDocument("a.pdf", name = "Train ticket", tags = setOf("Travel"))
@@ -94,6 +94,7 @@ class BackupRepositoryTest {
         documentRepository.setNote("a.pdf", "Seat 42")
         documentRepository.setReminder("a.pdf", Reminder(LocalDate.of(2030, 5, 1), LocalTime.of(19, 30)))
         documentRepository.setReminder("b.pdf", Reminder(LocalDate.of(2030, 5, 2)))
+        documentRepository.chooseBarcodes("a.pdf", setOf("0-QRCode-1", "1-Code128-2"))
         documentRepository.archive(listOf("c.pdf"))
         // differs from the import order, which would be used if the manual order got lost
         documentRepository.reorder(listOf("a.pdf", "b.pdf"))

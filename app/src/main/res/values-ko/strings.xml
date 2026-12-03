@@ -124,6 +124,8 @@
     <string name="document_position">문서 %1$d/%2$d</string>
     <string name="page_position">페이지 %1$d/%2$d</string>
     <string name="barcode_position">바코드 %1$d/%2$d</string>
+    <string name="choose_barcodes">바코드 선택</string>
+    <string name="choose_barcodes_description">이 문서에 표시할 바코드를 선택하세요.</string>
     <string name="tags">태그</string>
     <string name="rename">이름 변경</string>
     <string name="no_tags">아직 태그가 없습니다</string>

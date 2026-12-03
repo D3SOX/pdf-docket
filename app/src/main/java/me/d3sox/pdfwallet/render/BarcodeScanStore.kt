@@ -13,6 +13,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val INDEX_FILE = "index"
+// the page index, whether it's of the preferred format and the key of a barcode
+private const val BARCODE_FIELDS = 3
 
 /**
  * Keeps barcode scans across app restarts, so reopening a document doesn't search all its pages again.
@@ -35,9 +37,12 @@ class BarcodeScanStore @Inject constructor(
         }
         if (index.firstOrNull() != key(settingsKey)) return@withContext null
         val pageCount = index.getOrNull(1)?.toIntOrNull() ?: return@withContext null
-        val barcodes = index.drop(2).mapIndexed { position, pageIndex ->
+        val barcodes = index.drop(2).mapIndexed { position, line ->
+            val (pageIndex, preferred, key) = line.split(' ', limit = BARCODE_FIELDS)
+                .takeIf { it.size == BARCODE_FIELDS }
+                ?: return@withContext null
             val bitmap = BitmapFactory.decodeFile(File(dir, "$position.png").path) ?: return@withContext null
-            PageBarcode(pageIndex.toIntOrNull() ?: return@withContext null, bitmap)
+            PageBarcode(pageIndex.toIntOrNull() ?: return@withContext null, bitmap, key, preferred == "1")
         }
         BarcodeScan(pageCount, barcodes)
     }
@@ -47,7 +52,7 @@ class BarcodeScanStore @Inject constructor(
         dir.deleteRecursively()
         try {
             dir.mkdirs()
-            scan.barcodes.forEachIndexed { position, barcode ->
+            scan.found.forEachIndexed { position, barcode ->
                 File(dir, "$position.png").outputStream().use {
                     barcode.bitmap.compress(Bitmap.CompressFormat.PNG, 0, it)
                 }
@@ -55,7 +60,10 @@ class BarcodeScanStore @Inject constructor(
             // written last and renamed into place, so an interrupted save is never loaded
             val index = File(dir, "$INDEX_FILE.tmp")
             index.writeText(
-                (listOf(key(settingsKey), scan.pageCount.toString()) + scan.barcodes.map { it.pageIndex.toString() })
+                (
+                    listOf(key(settingsKey), scan.pageCount.toString()) +
+                        scan.found.map { "${it.pageIndex} ${if (it.preferred) 1 else 0} ${it.key}" }
+                    )
                     .joinToString("\n")
             )
             if (!index.renameTo(File(dir, INDEX_FILE))) throw IOException("Couldn't save the barcode scan of $id")

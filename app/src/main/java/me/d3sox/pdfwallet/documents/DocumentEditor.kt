@@ -27,6 +27,9 @@ class DocumentEditor @Inject constructor(
 
     fun setNote(id: String, note: String) = scope.launch { repository.setNote(id, note) }
 
+    /** empty to show the preferred barcodes */
+    fun chooseBarcodes(id: String, keys: Set<String>) = scope.launch { repository.chooseBarcodes(id, keys) }
+
     /** [id] of the document for the Quick Settings tile, or null for none */
     fun setQuickSettingsDocument(id: String?) = scope.launch {
         settingsRepository.update { it.copy(quickSettingsDocumentId = id) }

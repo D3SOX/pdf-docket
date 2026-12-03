@@ -128,6 +128,8 @@
     <string name="document_position">Dokument %1$d/%2$d</string>
     <string name="page_position">Seite %1$d/%2$d</string>
     <string name="barcode_position">Barcode %1$d/%2$d</string>
+    <string name="choose_barcodes">Barcodes auswählen</string>
+    <string name="choose_barcodes_description">Wähle die Barcodes, die für dieses Dokument angezeigt werden.</string>
     <string name="tags">Tags</string>
     <string name="rename">Umbenennen</string>
     <string name="no_tags">Noch keine Tags</string>

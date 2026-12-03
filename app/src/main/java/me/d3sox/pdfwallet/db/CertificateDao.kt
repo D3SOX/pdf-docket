@@ -34,6 +34,14 @@ interface CertificateDao {
     @Query("UPDATE certificates SET note = :note WHERE id = :id")
     suspend fun updateNote(id: String, note: String)
 
+    /** One key per line, null if there is no such document */
+    @Query("SELECT chosenBarcodes FROM certificates WHERE id = :id")
+    suspend fun chosenBarcodes(id: String): String?
+
+    /** [keys] one per line, empty to show the preferred barcodes */
+    @Query("UPDATE certificates SET chosenBarcodes = :keys WHERE id = :id")
+    suspend fun updateChosenBarcodes(id: String, keys: String)
+
     @Query("SELECT MIN(position) FROM certificates")
     suspend fun minPosition(): Int?
 
