@@ -90,13 +90,8 @@ class DocumentRepository @Inject constructor(
      * and its id is returned.
      */
     suspend fun add(pending: PendingCertificate): String? {
-        val ids = certificateDao.ids()
-        val duplicate = withContext(dispatcher) {
-            val file = file(pending.fileName)
-            val digest by lazy { file.sha256() }
-            ids.firstOrNull { file(it).length() == file.length() && file(it).sha256().contentEquals(digest) }
-                ?.also { file.delete() }
-        }
+        val file = file(pending.fileName)
+        val duplicate = findDuplicate(file, certificateDao.ids())
         if (duplicate == null) {
             certificateDao.insert(
                 Certificate(
@@ -107,9 +102,16 @@ class DocumentRepository @Inject constructor(
                 )
             )
         } else {
+            withContext(dispatcher) { file.delete() }
             certificateDao.unarchive(listOf(duplicate))
         }
         return duplicate
+    }
+
+    /** The first of the documents with the [ids] that has the same content as [file], or null if none has */
+    suspend fun findDuplicate(file: File, ids: Collection<String>): String? = withContext(dispatcher) {
+        val digest by lazy { file.sha256() }
+        ids.firstOrNull { file(it).length() == file.length() && file(it).sha256().contentEquals(digest) }
     }
 
     /** null if there is no such document */

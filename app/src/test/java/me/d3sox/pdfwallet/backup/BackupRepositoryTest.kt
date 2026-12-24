@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
+import me.d3sox.pdfwallet.db.Certificate
 import me.d3sox.pdfwallet.db.CertificateDao
 import me.d3sox.pdfwallet.db.Tag
 import me.d3sox.pdfwallet.db.di.DatabaseModule
@@ -127,6 +128,36 @@ class BackupRepositoryTest {
         backupRepository.restore(backupUri, PASSWORD) shouldBe 0
 
         documentRepository.documents.first().single().name shouldBe "Renamed"
+    }
+
+    @Test
+    fun restore_skipsDocumentsThatWereImportedAgain() = runTest {
+        addDocument("a.pdf", name = "Ticket")
+        addDocument("b.pdf", name = "Certificate")
+        backupRepository.export(backupUri, PASSWORD)
+        deleteEverything()
+        documentRepository.file("c.pdf").writeText("content of a.pdf")
+        documentRepository.add(PendingCertificate(fileName = "c.pdf", documentName = "Imported again"))
+
+        backupRepository.restore(backupUri, PASSWORD) shouldBe 1
+
+        documentRepository.documents.first().map { it.name } shouldContainExactly
+            listOf("Imported again", "Certificate")
+        documentRepository.file("a.pdf").exists() shouldBe false
+    }
+
+    @Test
+    fun restore_keepsDocumentsOfTheBackupWithTheSameContent() = runTest {
+        // e.g. from before imports skipped duplicates
+        addDocument("a.pdf", name = "Ticket")
+        documentRepository.file("b.pdf").writeText("content of a.pdf")
+        certificateDao.insert(Certificate(id = "b.pdf", name = "Copy", importedAt = 1, position = 1))
+        backupRepository.export(backupUri, PASSWORD)
+        deleteEverything()
+
+        backupRepository.restore(backupUri, PASSWORD) shouldBe 2
+
+        documentRepository.documents.first().map { it.name } shouldContainExactly listOf("Ticket", "Copy")
     }
 
     @Test
