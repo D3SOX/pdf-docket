@@ -77,6 +77,7 @@ class BackupRepository @Inject constructor(
 
     /**
      * Adds the documents of the backup that aren't in the app yet, in their order below the existing ones.
+     * Documents that were imported again after the backup was created count as being in the app.
      * Returns how many were added.
      *
      * @throws NotABackupException if the file isn't a backup
@@ -117,8 +118,11 @@ class BackupRepository @Inject constructor(
 
         var restored = 0
         var position = (certificateDao.maxPosition() ?: -1) + 1
-        metadata.getJSONArray("documents").objects().forEach { json ->
-            if (restore(zip, json, position, tagIds)) {
+        val documents = metadata.getJSONArray("documents").objects()
+        // documents of the backup are recognized by their ids, so it may contain several with the same content
+        val otherIds = certificateDao.ids() - documents.map { it.getString("id") }.toSet()
+        documents.forEach { json ->
+            if (restore(zip, json, position, tagIds, otherIds)) {
                 position++
                 restored++
             }
@@ -126,22 +130,32 @@ class BackupRepository @Inject constructor(
         return restored
     }
 
-    /** Returns false if the document isn't in the backup or still in the app. */
+    /**
+     * Returns false if the document isn't in the backup or still in the app, also as one of the documents
+     * with the [otherIds], which aren't from the backup.
+     */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun restore(zip: ZipFile, json: JSONObject, position: Int, tagIds: Map<String, Long>): Boolean {
+    private suspend fun restore(
+        zip: ZipFile,
+        json: JSONObject,
+        position: Int,
+        tagIds: Map<String, Long>,
+        otherIds: List<String>,
+    ): Boolean {
         val id = json.getString("id")
         val entry = zip.getEntry(DOCUMENTS_DIRECTORY + id)
         if (!DOCUMENT_ID.matches(id) || entry == null || certificateDao.exists(id)) return false
         val file = documentRepository.file(id)
         try {
             zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
-            insert(id, json, position, tagIds)
+            val isNew = documentRepository.findDuplicate(file, otherIds) == null
+            if (isNew) insert(id, json, position, tagIds) else file.delete()
+            return isNew
         } catch (e: Exception) {
             // the file of a document that isn't in the app
             file.delete()
             throw e
         }
-        return true
     }
 
     private suspend fun insert(id: String, json: JSONObject, position: Int, tagIds: Map<String, Long>) {
