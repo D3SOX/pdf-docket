@@ -39,6 +39,8 @@ import javax.inject.Singleton
 private const val ARCHIVE_CHANNEL_ID = "archive_reminders"
 private const val CHANNEL_ID = "reminders"
 private const val REMINDED_UNTIL = "remindedUntil"
+// the shortest one that Android 12 and later allow
+private const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
 
 /** A reminder of [document], shown at [at], unless it's [lateAt] by then, both in epoch millis. */
 internal data class ScheduledReminder(val document: Document, val kind: Kind, val at: Long, val lateAt: Long) {
@@ -69,13 +71,17 @@ class Reminders @Inject constructor(
     // reminders up to this time were shown or skipped, the name is from when there were only archive reminders
     private val preferences by lazy { context.getSharedPreferences("archive_reminders", Context.MODE_PRIVATE) }
 
-    private val alarm: PendingIntent
-        get() = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, ArchiveReminderReceiver::class.java).setAction(ACTION_REMIND),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private val alarm: PendingIntent get() = alarm(requestCode = 0)
+
+    // a separate alarm, as setting one replaces the other with the same intent
+    private val idleAlarm: PendingIntent get() = alarm(requestCode = 1)
+
+    private fun alarm(requestCode: Int) = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ArchiveReminderReceiver::class.java).setAction(ACTION_REMIND),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /**
      * Shows the due reminders and schedules the next one when the app starts, which may have been stopped
@@ -144,10 +150,13 @@ class Reminders @Inject constructor(
     private suspend fun schedule(documents: List<Document>) {
         val next = nextReminder(documents, remindedUntil(), ZoneId.systemDefault())
         if (next != null) {
-            // not exact, Android may postpone it a bit to save battery
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm)
+            // Exact alarms need a permission. This one is at most a few minutes late, but waits while the device dozes.
+            alarmManager.setWindow(AlarmManager.RTC_WAKEUP, next, ALARM_WINDOW_MILLIS, alarm)
+            // Goes off while the device dozes, but can be an hour late. Whichever is first schedules both anew.
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, idleAlarm)
         } else {
             alarmManager.cancel(alarm)
+            alarmManager.cancel(idleAlarm)
         }
     }
 
