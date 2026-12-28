@@ -5,7 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -113,11 +111,7 @@ class WidgetConfigActivity : FragmentActivity() {
             }.collectAsStateWithLifecycle(null)
             val appSettings = settings ?: return@setContent
             LaunchedEffect(appSettings.blockScreenshots) {
-                if (appSettings.blockScreenshots) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
+                window.setFlags(if (appSettings.blockScreenshots) FLAG_SECURE else 0, FLAG_SECURE)
             }
             val darkTheme = appSettings.themeMode.isDark()
             SystemBarColors(darkTheme)
@@ -150,7 +144,6 @@ class WidgetConfigActivity : FragmentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DocumentPicker(
     /** null while loading */

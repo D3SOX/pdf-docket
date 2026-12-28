@@ -1,10 +1,8 @@
 package me.d3sox.pdfwallet.documents
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,7 +21,6 @@ import java.time.ZoneOffset
  * Picks the day a document gets archived automatically, at its start in the current time zone.
  * [onConfirm] gets null if the date is removed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArchiveDateDialog(archiveAt: Long?, onConfirm: (Long?) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState(
@@ -44,17 +41,7 @@ fun ArchiveDateDialog(archiveAt: Long?, onConfirm: (Long?) -> Unit, onDismiss: (
                 enabled = selected != null,
             ) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = {
-            Row {
-                if (archiveAt != null) {
-                    TextButton(onClick = {
-                        onConfirm(null)
-                        onDismiss()
-                    }) { Text(stringResource(R.string.remove)) }
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
+        dismissButton = { RemoveAndCancelButtons(archiveAt != null, onRemove = { onConfirm(null) }, onDismiss) },
     ) {
         DatePicker(
             state = state,
@@ -70,7 +57,6 @@ fun ArchiveDateDialog(archiveAt: Long?, onConfirm: (Long?) -> Unit, onDismiss: (
 }
 
 /** Archiving today is the same as archiving right away. */
-@OptIn(ExperimentalMaterial3Api::class)
 private object FutureDates : SelectableDates {
     // the date picker passes the start of the day in UTC
     override fun isSelectableDate(utcTimeMillis: Long) = localDate(utcTimeMillis, ZoneOffset.UTC) > LocalDate.now()

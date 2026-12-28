@@ -103,20 +103,17 @@ class RemindersTest {
     }
 
     @Test
-    fun changedReminders_areOnlyTheKindsWhoseDateChanged() {
+    fun keys_changeOnlyForTheReminderWhoseDateChanges() {
+        fun keys(vararg documents: Document) = scheduledReminders(documents.toList(), ZONE).map { it.key }.toSet()
         val event = reminder("2026-11-22", "19:30")
-        val old = mapOf("archive" to (at("2026-11-23T00:00") to event), "event" to (null to event))
-        val new = mapOf(
-            "archive" to (at("2026-11-24T00:00") to event),
-            "event" to (null to reminder("2026-11-22")),
-            "restored" to (at("2026-11-23T00:00") to null),
-        )
+        val old = keys(document("a", "2026-11-23T00:00", reminder = event))
 
-        changedReminders(old, new) shouldBe setOf(
-            "archive" to ScheduledReminder.Kind.ARCHIVE,
-            "event" to ScheduledReminder.Kind.USER,
-            "restored" to ScheduledReminder.Kind.ARCHIVE,
-        )
+        val movedArchiveDate = keys(document("a", "2026-11-24T00:00", reminder = event))
+        (movedArchiveDate - old).single().startsWith("a/ARCHIVE/") shouldBe true
+        val movedReminder = keys(document("a", "2026-11-23T00:00", reminder = reminder("2026-11-22")))
+        (movedReminder - old).single().startsWith("a/USER/") shouldBe true
+        // e.g. restored from a backup
+        (keys(document("b", "2026-11-23T00:00")) - old).size shouldBe 1
     }
 
     @Test

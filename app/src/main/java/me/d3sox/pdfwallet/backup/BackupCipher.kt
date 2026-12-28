@@ -81,12 +81,11 @@ object BackupCipher {
         return CipherInputStream(input, cipher(forEncryption = false, key, header.nonce, header.bytes))
     }
 
-    @Suppress("SwallowedException")
     private fun readHeader(input: InputStream): Header? {
         val bytes = ByteArray(HEADER_SIZE)
         try {
             DataInputStream(input).readFully(bytes)
-        } catch (e: EOFException) {
+        } catch (_: EOFException) {
             return null
         }
         var offset = MAGIC.size

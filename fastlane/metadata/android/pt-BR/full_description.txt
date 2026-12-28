@@ -1,37 +1,24 @@
-O PDF Docket guarda e exibe os seus PDFs mais importantes, como bilhetes, passes e certificados. Inclui uma visualização prática em ecrã/ tela inteira do código de barras, se o PDF contiver um.
+O PDF Docket guarda seus ingressos, passagens, certificados e outros PDFs em um só lugar e mostra os códigos de barras em tela cheia. Importe um PDF no app, ou abra ou compartilhe o arquivo com o PDF Docket a partir do gerenciador de arquivos, do e-mail ou do navegador.
 
-Instruções rápidas
-- Abra o “PDF Docket”
-- Importe o PDF
-- Pronto
+Códigos de barras
+- Em tela cheia, ou em tela dividida junto com a página correspondente do PDF
+- QR, Aztec, DataMatrix, PDF417, UPC-A, UPC-E, EAN-8, EAN-13, Code 39, Code 93, Code 128, ITF e Codabar
+- Escolha quais códigos de barras de um documento mostrar, gire-os em 90° ou mostre-os pela metade do tamanho
 
-Instruções rápidas alternativas
-- Vá ao seu gestor de ficheiros/arquivos, e-mail, navegador ou app de leitura de PDF
-- Abra ou partilhe/envie o PDF com o “PDF Docket”
-- Pronto
+Documentos
+- Importe vários PDFs de uma vez, inclusive protegidos por senha
+- Encontre-os por nome, nota ou etiqueta, ordene por data, nome, tamanho ou como preferir, e veja-os em grade ou em lista
+- Crie lembretes, por exemplo para o dia de um evento
+- Arquive documentos na hora ou automaticamente na data que você escolher
+- Abra um documento pela tela inicial, por um widget que mostra o código de barras ou pelas Configurações rápidas
+- Compartilhe documentos com outros apps, por exemplo para imprimir
+- Crie backups criptografados de todos os documentos e etiquetas
 
-Descrição
-Aplicativo muito simples, que serve apenas para guardar e exibir convenientemente certificados em PDF. Pode ser usado para bilhetes de transporte público, faturas/contas, contratos, certificados e qualquer outro ficheiro PDF.
-O ficheiro PDF precisa ser importado para o app. Depois disso, o código de barras é exibido em ecrã/tela cheia, bem como o próprio documento PDF. É só isso.
-
-Atualmente, os formatos de código de barras suportados são:
-- Códigos matriciais (2D): QR, Aztec, DataMatrix e PDF417
-- Códigos lineares (1D): UPC-A, UPC-E, EAN-8, EAN-13, CODE-39, CODE-93, CODE-128, ITF e Codabar
-
-Mais funcionalidades
-- Deteta e extrai códigos de barras em PDFs
-- (Opcional) Autenticação por impressão digital
-- PDFs podem ser nomeados e organizados individualmente
-- PDFs podem ser abertos diretamente
-- PDFs podem ser partilhados/enviados a partir de outras apps
-- PDFs podem ser partilhados com outras apps (permite impressão indireta)
-- Suporte a modo escuro (o documento mantém as cores originais)
-- Suporte a PDFs protegidos por palavra-passe/senha
-- Atribuir etiquetas a documentos
-- Filtrar documentos por etiquetas
-- Opção para inverter as cores do documento no modo escuro
-- Opção para forçar tema escuro ou claro substituindo as configurações do sistema
-- Opção para mostrar códigos de barras no tamanho médio
+Exibição
+- Tema claro e escuro, com as cores do PDF invertidas se você quiser
+- Reabre os documentos no código de barras e na página em que você parou
+- Gire a tela ou fixe o app antes de entregar o celular a alguém
 
 Privacidade
-Este aplicativo respeita a sua privacidade por funcionar totalmente offline. Sem anúncios, sem rastreamento.
+- Funciona totalmente offline, sem anúncios nem rastreamento
+- Bloqueie o app com sua impressão digital, seu rosto ou o PIN do aparelho

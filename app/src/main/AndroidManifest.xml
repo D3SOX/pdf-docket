@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools" >
 
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
-    <!-- for the reminders before documents get archived -->
+    <!-- for reminders -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- the device clears the scheduled reminder when it restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

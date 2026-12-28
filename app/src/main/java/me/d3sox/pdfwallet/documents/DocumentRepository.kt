@@ -2,15 +2,15 @@ package me.d3sox.pdfwallet.documents
 
 import android.content.Context
 import me.d3sox.pdfwallet.R
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import me.d3sox.pdfwallet.db.Certificate
 import me.d3sox.pdfwallet.db.CertificateDao
+import me.d3sox.pdfwallet.db.DocumentPosition
 import me.d3sox.pdfwallet.db.Tag
 import me.d3sox.pdfwallet.db.TagDao
 import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import me.d3sox.pdfwallet.render.BarcodeScanStore
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -32,7 +32,6 @@ import javax.inject.Singleton
 @Suppress("TooManyFunctions")
 class DocumentRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
     private val certificateDao: CertificateDao,
     private val tagDao: TagDao,
     private val scanStore: BarcodeScanStore,
@@ -58,7 +57,7 @@ class DocumentRepository @Inject constructor(
                 )
             }
         }
-        .flowOn(dispatcher)
+        .flowOn(Dispatchers.IO)
 
     val tags: Flow<List<Tag>> = tagDao.getAll().map { it.sortedWith(compareByName(Tag::name)) }
 
@@ -74,7 +73,7 @@ class DocumentRepository @Inject constructor(
     suspend fun deleteOrphanedFiles() = orphanCleanup.withLock {
         if (orphansDeleted) return@withLock
         val ids = certificateDao.ids().toSet()
-        withContext(dispatcher) {
+        withContext(Dispatchers.IO) {
             context.filesDir.listFiles { file -> file.name.endsWith(".pdf") && file.name !in ids }
                 ?.forEach(File::delete)
             // the decrypted content of a backup
@@ -104,25 +103,23 @@ class DocumentRepository @Inject constructor(
                 )
             )
         } else {
-            withContext(dispatcher) { file.delete() }
+            withContext(Dispatchers.IO) { file.delete() }
             certificateDao.unarchive(listOf(duplicate))
         }
         return duplicate
     }
 
     /** The first of the documents with the [ids] that has the same content as [file], or null if none has */
-    suspend fun findDuplicate(file: File, ids: Collection<String>): String? = withContext(dispatcher) {
+    suspend fun findDuplicate(file: File, ids: Collection<String>): String? = withContext(Dispatchers.IO) {
         val digest by lazy { file.sha256() }
         ids.firstOrNull { file(it).length() == file.length() && file(it).sha256().contentEquals(digest) }
     }
 
-    /** null if there is no such document */
     suspend fun name(id: String): String? = certificateDao.name(id)?.let(::displayName)
 
     // e.g. a file named ".pdf"
     private fun displayName(name: String) = name.ifBlank { context.getString(R.string.untitled_document) }
 
-    /** null if there is no such document */
     suspend fun isArchived(id: String): Boolean? = certificateDao.isArchived(id)
 
     suspend fun rename(id: String, name: String) = certificateDao.updateName(id, name)
@@ -133,14 +130,11 @@ class DocumentRepository @Inject constructor(
 
     private fun barcodeKeys(lines: String) = lines.lines().filter(String::isNotEmpty).toSet()
 
-    /** empty to show the preferred barcodes */
     suspend fun chooseBarcodes(id: String, keys: Set<String>) =
         certificateDao.updateChosenBarcodes(id, keys.joinToString("\n"))
 
-    /** @see CertificateDao.reorder */
     suspend fun reorder(ids: List<String>) = certificateDao.reorder(ids)
 
-    /** Also cancels their automatic archiving and reminders */
     suspend fun archive(ids: List<String>) = certificateDao.archive(ids)
 
     suspend fun unarchive(ids: List<String>) = certificateDao.unarchive(ids)
@@ -148,7 +142,6 @@ class DocumentRepository @Inject constructor(
     /** [archiveAt] in epoch millis, or null to keep the document */
     suspend fun setArchiveAt(id: String, archiveAt: Long?) = certificateDao.setArchiveAt(id, archiveAt)
 
-    /** null to remove it */
     suspend fun setReminder(id: String, reminder: Reminder?) =
         certificateDao.setReminder(id, reminder?.date?.toEpochDay(), reminder?.time?.get(MINUTE_OF_DAY))
 
@@ -177,9 +170,14 @@ class DocumentRepository @Inject constructor(
         certificateDao.archiveDue(System.currentTimeMillis())
     }
 
+    /** The barcode and PDF page the document was last shown at */
+    suspend fun position(id: String): DocumentPosition? = certificateDao.position(id)
+
+    suspend fun savePosition(id: String, barcode: Int, page: Int) = certificateDao.savePosition(id, barcode, page)
+
     suspend fun delete(ids: List<String>) {
         certificateDao.delete(ids)
-        withContext(dispatcher) {
+        withContext(Dispatchers.IO) {
             ids.forEach { file(it).delete() }
         }
         scanStore.delete(ids)
@@ -197,13 +195,6 @@ class DocumentRepository @Inject constructor(
 
 private fun File.sha256(): ByteArray {
     val digest = MessageDigest.getInstance("SHA-256")
-    inputStream().use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            digest.update(buffer, 0, read)
-        }
-    }
+    forEachBlock(DEFAULT_BUFFER_SIZE) { buffer, read -> digest.update(buffer, 0, read) }
     return digest.digest()
 }

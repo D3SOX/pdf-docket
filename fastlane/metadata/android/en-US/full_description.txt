@@ -1,45 +1,24 @@
-PDF Docket stores and displays your most important PDFs, such as tickets, passes and certificates. It includes a convenient fullscreen barcode rendering, if a barcode is present in the PDF.
+PDF Docket keeps your tickets, passes, certificates and other PDFs in one place and shows their barcodes in fullscreen. Import a PDF in the app, or open or share it with PDF Docket from your file browser, email app or web browser.
 
-Brief Instruction
-- Open "PDF Docket"
-- Import PDF
-- Done
+Barcodes
+- Shown in fullscreen, or in split screen together with the matching PDF page
+- QR, Aztec, DataMatrix, PDF417, UPC-A, UPC-E, EAN-8, EAN-13, Code 39, Code 93, Code 128, ITF and Codabar
+- Choose which barcodes of a document to show, turn them by 90° or show them in half size
 
-Alternative Brief Instruction
-- Go to your file browser, email, web browser or PDF reader app
-- Open/Share the PDF with "PDF Docket"
-- Done
+Documents
+- Import several PDFs at once, including password-protected ones
+- Find them by name, note or tag, sort them by date, name or size or in your own order, and show them as a grid or a list
+- Set reminders, e.g. for the day of an event
+- Archive documents right away or automatically on a chosen date
+- Open a document from the home screen, a widget that shows its barcode, or the Quick Settings
+- Share documents with other apps, e.g. to print them
+- Create encrypted backups of all documents and tags
 
-Description
-A very simple app that does nothing more than conveniently store and display PDF certificates. You can use it for public transport tickets, bills, contracts, certificates and any other PDF file.
-The PDF file has to be imported into the app. Following that, the barcode is displayed in fullscreen, as well as the PDF document itself. That's already it.
-
-Currently supported barcode formats are:
-- Matrix (2D) codes: QR, Aztec, DataMatrix and PDF417
-- Linear (1D) codes: UPC-A, UPC-E, EAN-8, EAN-13, CODE-39, CODE-93, CODE-128, ITF and Codabar
-
-More Features
-- Can detect and extract barcodes in PDFs
-- Split screen shows the barcode and the PDF at the same time, and the PDF turns to the page of each barcode
-- The split screen divider can be dragged, and barcodes can be turned by 90° with a double tap
-- PDF pages can be shown whole or fitted to the width
+Display
+- Light and dark theme, with inverted PDF colors if you like
+- Reopens documents at the barcode and page where you left them
 - Turn the screen or pin the app before handing your phone over
-- Documents reopen at the barcode and page they were left on
-- (Optional) biometric authentication
-- PDFs can be sorted by name, file size, import date, upcoming date, or dragged into your own order
-- PDFs can be individually named
-- Assign tags to documents and filter documents by tags
-- Tags can have icons
-- Documents can have a note, e.g. a seat or booking number, and are found by it
-- Documents can be shown as a grid or a list
-- Documents can be archived instead of deleted, right away or automatically on a chosen date, with a reminder the day before
-- Reminders on a chosen day, e.g. of an event, with an optional time
-- PDFs can be shared from other apps, also several at once
-- Documents can be added to the home screen, also as a widget that shows the barcode
-- Encrypted backups of all documents and tags
-- PDFs can be shared with other apps (indirectly allows printing)
-- Dark Mode support (document stays in original color, optionally inverted)
-- Also supports password protected PDFs
 
 Privacy
-This app values your privacy by working fully offline. No ads, no tracking.
+- Works fully offline, without ads or tracking
+- Lock the app with your fingerprint, face or device PIN

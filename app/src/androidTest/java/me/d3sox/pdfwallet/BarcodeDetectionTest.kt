@@ -139,8 +139,12 @@ class BarcodeDetectionTest {
 
     @Test
     fun newBarcode_isGeneratedWhenEnabled() = runTest {
-        renderer.scanBarcodes(document("qr.pdf"), BarcodeSearchMode.REGULAR, generateNewBarcode = true)
-            .last().barcodes.size shouldBe 1
+        val document = document("qr.pdf")
+        val (generated, cropped) = listOf(true, false).map {
+            renderer.scanBarcodes(document, BarcodeSearchMode.REGULAR, generateNewBarcode = it).last().barcodes.single()
+        }
+        generated.key shouldBe cropped.key
+        generated.bitmap.sameAs(cropped.bitmap) shouldBe false
     }
 
     @Test

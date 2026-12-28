@@ -4,14 +4,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -25,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,7 +84,6 @@ fun TextInputDialog(
     initialValue: String = "",
     text: String? = null,
     isPassword: Boolean = false,
-    dismissOnConfirm: Boolean = true,
     errorText: String? = null,
     /** for longer text, which can't be confirmed with the keyboard then */
     singleLine: Boolean = true,
@@ -108,7 +104,8 @@ fun TextInputDialog(
     val confirm = {
         if (isValid) {
             onConfirm(if (isPassword) value.text else value.text.trim())
-            if (dismissOnConfirm) onDismiss()
+            // a password can be wrong, so its caller closes the dialog
+            if (!isPassword) onDismiss()
         }
     }
     AlertDialog(
@@ -150,7 +147,6 @@ fun TextInputDialog(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> SingleChoiceDialog(
     title: String,

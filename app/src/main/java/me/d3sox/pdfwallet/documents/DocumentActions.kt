@@ -1,11 +1,10 @@
 package me.d3sox.pdfwallet.documents
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.db.Tag
@@ -39,11 +38,9 @@ data class DocumentDialog(val kind: Kind, val documentId: String) {
 }
 
 /**
- * The menu for a single document, followed by the groups of [extraGroups].
+ * The menu for a single document, followed by [extraGroups].
  * Picking a document for the Quick Settings tile offers to add the tile,
  * or shows how to in the snackbar host of the screen.
- * [editor] archives the document right away.
- * [onDialog] opens the matching [DocumentDialog].
  * Without [showShare], sharing is left to a button next to the menu.
  */
 @Composable
@@ -65,27 +62,27 @@ fun DocumentMenu(
     val open = { kind: DocumentDialog.Kind -> onDialog(DocumentDialog(kind, document.id)) }
     ExpressiveMenu(expanded = expanded, onDismissRequest = onDismiss) {
         group {
-            action(R.string.rename, R.drawable.edit_24px, onDismiss) { open(DocumentDialog.Kind.RENAME) }
-            action(R.string.note, R.drawable.sticky_note_2_24px, onDismiss) { open(DocumentDialog.Kind.NOTE) }
-            action(R.string.tags, R.drawable.tag_24, onDismiss) { open(DocumentDialog.Kind.ASSIGN_TAGS) }
+            action(R.string.rename, R.drawable.edit_24px) { open(DocumentDialog.Kind.RENAME) }
+            action(R.string.note, R.drawable.sticky_note_2_24px) { open(DocumentDialog.Kind.NOTE) }
+            action(R.string.tags, R.drawable.tag_24) { open(DocumentDialog.Kind.ASSIGN_TAGS) }
         }
         group {
             if (showShare) {
-                action(R.string.share, R.drawable.share_24px, onDismiss) { context.sharePdfs(listOf(document)) }
+                action(R.string.share, R.drawable.share_24px) { context.sharePdfs(listOf(document)) }
             }
             if (context.canAddToHomeScreen()) {
-                action(R.string.add_to_home_screen, R.drawable.add_to_home_screen_24, onDismiss) {
+                action(R.string.add_to_home_screen, R.drawable.add_to_home_screen_24) {
                     // the launcher can take a while to answer
                     scope.launch(Dispatchers.IO) { context.addToHomeScreen(document) }
                 }
             }
             if (isInQuickSettings) {
-                action(R.string.remove_from_quick_settings, R.drawable.toggle_on_24px, onDismiss) {
+                action(R.string.remove_from_quick_settings, R.drawable.toggle_on_24px) {
                     editor.setQuickSettingsDocument(null)
                     context.removeQuickSettingsTile()
                 }
             } else {
-                action(R.string.add_to_quick_settings, R.drawable.toggle_on_24px, onDismiss) {
+                action(R.string.add_to_quick_settings, R.drawable.toggle_on_24px) {
                     val onAdded: () -> Unit = { editor.setQuickSettingsDocument(document.id) }
                     if (!context.requestQuickSettingsTile(document.name, onAdded)) {
                         // the tile can't be offered, so it gets the document for when it's added
@@ -97,21 +94,19 @@ fun DocumentMenu(
         }
         group {
             if (document.archived) {
-                action(R.string.unarchive, R.drawable.unarchive_24px, onDismiss) {
+                action(R.string.unarchive, R.drawable.unarchive_24px) {
                     editor.setArchived(listOf(document.id), archived = false)
                 }
             } else {
-                action(R.string.archive, R.drawable.archive_24px, onDismiss) {
+                action(R.string.archive, R.drawable.archive_24px) {
                     editor.setArchived(listOf(document.id), archived = true)
                 }
-                action(R.string.remind_me, R.drawable.notifications_24px, onDismiss) {
-                    open(DocumentDialog.Kind.REMINDER)
-                }
-                action(R.string.archive_on_date, R.drawable.event_upcoming_24px, onDismiss) {
+                action(R.string.remind_me, R.drawable.notifications_24px) { open(DocumentDialog.Kind.REMINDER) }
+                action(R.string.archive_on_date, R.drawable.event_upcoming_24px) {
                     open(DocumentDialog.Kind.ARCHIVE_DATE)
                 }
             }
-            action(R.string.delete, R.drawable.delete_24, onDismiss) { open(DocumentDialog.Kind.DELETE) }
+            action(R.string.delete, R.drawable.delete_24) { open(DocumentDialog.Kind.DELETE) }
         }
         extraGroups()
     }
@@ -182,3 +177,13 @@ fun DocumentDialogHost(
         )
     }
 }
+
+/** Confirms deleting several [documents]. */
+@Composable
+fun DeleteDocumentsDialog(documents: List<Document>, editor: DocumentEditor, onDismiss: () -> Unit) = ConfirmDialog(
+    // "all" would be wrong, archived documents are only shown in the archive and the other way around
+    text = pluralStringResource(R.plurals.dialog_delete_filtered_confirmation_text, documents.size, documents.size),
+    confirmLabel = stringResource(R.string.delete),
+    onConfirm = { editor.delete(documents.map { it.id }) },
+    onDismiss = onDismiss,
+)

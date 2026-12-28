@@ -4,9 +4,7 @@ package me.d3sox.pdfwallet.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -93,10 +91,6 @@ private val DarkColors = darkColorScheme(
 val supportsDynamicColor: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-/**
- * @param dynamicColor uses the system (wallpaper) colors on Android 12+ instead of the app colors
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ThemeMode.isDark(): Boolean = when (this) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -119,7 +113,6 @@ fun PdfWalletTheme(
     }
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
         content = content,
     )
 }

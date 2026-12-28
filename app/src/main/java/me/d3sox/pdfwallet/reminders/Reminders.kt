@@ -1,21 +1,17 @@
 package me.d3sox.pdfwallet.reminders
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import me.d3sox.pdfwallet.R
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.documents.REMINDER_TOLERANCE_MILLIS
@@ -23,7 +19,7 @@ import me.d3sox.pdfwallet.documents.Reminder
 import me.d3sox.pdfwallet.documents.openDocumentIntent
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -46,12 +42,12 @@ private const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
 
 /** A reminder of [document], shown at [at], unless it's [lateAt] by then, both in epoch millis. */
 internal data class ScheduledReminder(val document: Document, val kind: Kind, val at: Long, val lateAt: Long) {
-    enum class Kind {
+    enum class Kind(val channelId: String, @DrawableRes val icon: Int) {
         /** in the morning before the day it gets archived automatically, its last day */
-        ARCHIVE,
+        ARCHIVE(ARCHIVE_CHANNEL_ID, R.drawable.event_upcoming_24px),
 
         /** the [Document.reminder] the user picked, e.g. on the day of an event */
-        USER,
+        USER(CHANNEL_ID, R.drawable.notifications_24px),
     }
 
     /** Stays the same in another time zone, unlike [at], but not when the date changes */
@@ -76,7 +72,6 @@ internal data class Reminded(val until: Long, val handled: Set<String> = emptySe
 @Singleton
 class Reminders @Inject constructor(
     @ApplicationContext private val context: Context,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
     private val documentRepository: DocumentRepository,
     private val settingsRepository: SettingsRepository,
 ) {
@@ -105,23 +100,24 @@ class Reminders @Inject constructor(
      * A date that is set after the time of its reminder is too late for it.
      */
     suspend fun scheduleOnChanges() {
-        var previous: Map<String, Pair<Long?, Reminder?>>? = null
+        // the ids of all documents and the keys of their reminders
+        var previous: Pair<Set<String>, Set<String>>? = null
         documentRepository.documents
             .map { documents ->
-                documents.associate { it.id to if (it.archived) null to null else it.archiveAt to it.reminder }
+                val reminders = scheduledReminders(documents, ZoneId.systemDefault())
+                documents.map { it.id }.toSet() to reminders.map { it.key }.toSet()
             }
             .distinctUntilChanged()
-            .collect { dates ->
-                val deleted = previous?.keys.orEmpty() - dates.keys
+            .collect { (ids, keys) ->
+                val (previousIds, previousKeys) = previous ?: (ids to keys)
+                previous = ids to keys
                 // after reminders that are being shown
                 mutex.withLock {
-                    deleted.forEach { id ->
+                    (previousIds - ids).forEach { id ->
                         ScheduledReminder.Kind.entries.forEach { notificationManager.cancel(id, it.ordinal) }
                     }
                 }
-                val changed = previous?.let { changedReminders(it, dates) }
-                previous = dates
-                remindDue(skip = changed.orEmpty())
+                remindDue(skip = keys - previousKeys)
             }
     }
 
@@ -135,23 +131,21 @@ class Reminders @Inject constructor(
         // after reminders that are being shown with the names
         .collect { mutex.withLock { notificationManager.cancelAll() } }
 
-    /**
-     * Shows the reminders that are due, except for the [skip] kinds of the documents with those ids,
-     * and schedules the next one.
-     */
-    internal suspend fun remindDue(skip: Set<Pair<String, ScheduledReminder.Kind>> = emptySet()) = mutex.withLock {
+    /** Shows the reminders that are due, except for those with the keys to [skip], and schedules the next one. */
+    internal suspend fun remindDue(skip: Set<String> = emptySet()) = mutex.withLock {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val documents = documentRepository.documents.first()
         val reminded = reminded()
-        val due = dueReminders(documents, reminded, now, zone).filterNot { it.document.id to it.kind in skip }
-        if (due.isNotEmpty() && canNotify()) {
+        val due = dueReminders(documents, reminded, now, zone).filterNot { it.key in skip }
+        if (due.isNotEmpty() && notificationManager.areNotificationsEnabled()) {
             val hideNames = settingsRepository.settings.first().requireAuthentication
             createChannels()
             due.forEach { notify(it, hideNames) }
         }
-        setReminded(Reminded(until = now, handledReminders(documents, reminded.handled, now, zone)))
-        schedule(documents)
+        val newReminded = Reminded(until = now, handledReminders(documents, reminded.handled, now, zone))
+        setReminded(newReminded)
+        schedule(nextReminder(documents, newReminded, zone))
     }
 
     private fun createChannels() {
@@ -167,8 +161,8 @@ class Reminders @Inject constructor(
         )
     }
 
-    private suspend fun schedule(documents: List<Document>) {
-        val next = nextReminder(documents, reminded(), ZoneId.systemDefault())
+    /** [next] in epoch millis, or null if there is no reminder left */
+    private fun schedule(next: Long?) {
         if (next != null) {
             // Exact alarms need a permission. This one is at most a few minutes late, but waits while the device dozes.
             alarmManager.setWindow(AlarmManager.RTC_WAKEUP, next, ALARM_WINDOW_MILLIS, alarm)
@@ -180,12 +174,7 @@ class Reminders @Inject constructor(
         }
     }
 
-    private fun canNotify() = notificationManager.areNotificationsEnabled() &&
-        (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED)
-
-    // canNotify checks the permission
+    // only called while notifications are enabled, which includes the permission
     @SuppressLint("MissingPermission")
     private fun notify(reminder: ScheduledReminder, hideName: Boolean) {
         val document = reminder.document
@@ -195,14 +184,12 @@ class Reminders @Inject constructor(
             context.openDocumentIntent(document.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val (channel, hiddenTitle, text) = when (reminder.kind) {
-            ScheduledReminder.Kind.ARCHIVE -> Triple(
-                ARCHIVE_CHANNEL_ID,
+        val (hiddenTitle, text) = when (reminder.kind) {
+            ScheduledReminder.Kind.ARCHIVE -> Pair(
                 context.getString(R.string.archive_reminder_hidden),
                 context.getString(R.string.archive_reminder_text),
             )
-            ScheduledReminder.Kind.USER -> Triple(
-                CHANNEL_ID,
+            ScheduledReminder.Kind.USER -> Pair(
                 context.getString(R.string.reminder_hidden),
                 if (document.reminder?.time != null) {
                     val time = DateUtils.formatDateTime(context, reminder.at, DateUtils.FORMAT_SHOW_TIME)
@@ -212,13 +199,8 @@ class Reminders @Inject constructor(
                 },
             )
         }
-        val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(
-                when (reminder.kind) {
-                    ScheduledReminder.Kind.ARCHIVE -> R.drawable.event_upcoming_24px
-                    ScheduledReminder.Kind.USER -> R.drawable.notifications_24px
-                }
-            )
+        val notification = NotificationCompat.Builder(context, reminder.kind.channelId)
+            .setSmallIcon(reminder.kind.icon)
             // the lock screen shows notifications without unlocking the app
             .setContentTitle(if (hideName) hiddenTitle else document.name)
             .setContentText(if (hideName) null else text)
@@ -231,17 +213,14 @@ class Reminders @Inject constructor(
     }
 
     /** The first time, there are no reminders before now. */
-    private suspend fun reminded(): Reminded = withContext(dispatcher) {
-        if (!preferences.contains(REMINDED_UNTIL)) {
-            preferences.edit(commit = true) { putLong(REMINDED_UNTIL, System.currentTimeMillis()) }
-        }
+    private suspend fun reminded(): Reminded = withContext(Dispatchers.IO) {
         Reminded(
-            until = preferences.getLong(REMINDED_UNTIL, 0),
+            until = preferences.getLong(REMINDED_UNTIL, System.currentTimeMillis()),
             handled = preferences.getStringSet(HANDLED, null).orEmpty().toSet(),
         )
     }
 
-    private suspend fun setReminded(reminded: Reminded) = withContext(dispatcher) {
+    private suspend fun setReminded(reminded: Reminded) = withContext(Dispatchers.IO) {
         // written right away, the process may stop once the reminders are shown
         preferences.edit(commit = true) {
             putLong(REMINDED_UNTIL, reminded.until)
@@ -249,20 +228,6 @@ class Reminders @Inject constructor(
         }
     }
 }
-
-/**
- * The ids and kinds of the reminders whose dates changed from [old] to [new], which map the document ids
- * to their archive dates and reminders. Only the changed kind, the other reminder of a document may still be due.
- */
-internal fun changedReminders(
-    old: Map<String, Pair<Long?, Reminder?>>,
-    new: Map<String, Pair<Long?, Reminder?>>,
-): Set<Pair<String, ScheduledReminder.Kind>> = new.flatMap { (id, dates) ->
-    listOfNotNull(
-        (id to ScheduledReminder.Kind.ARCHIVE).takeIf { old[id]?.first != dates.first },
-        (id to ScheduledReminder.Kind.USER).takeIf { old[id]?.second != dates.second },
-    )
-}.toSet()
 
 /** In the morning of the day before [archiveAt], the last day of the document. */
 internal fun reminderAt(archiveAt: Long, zone: ZoneId): Long = Reminder(

@@ -2,12 +2,6 @@ package me.d3sox.pdfwallet.documents.tags
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.db.Tag
 
@@ -42,21 +36,3 @@ val Tag.tagIcon: TagIcon? get() = TagIcon.entries.firstOrNull { it.name == icon 
 /** The icon of the tag, or a generic tag icon if none was chosen */
 @get:DrawableRes
 val Tag.iconDrawable: Int get() = tagIcon?.drawable ?: R.drawable.tag_24
-
-/**
- * The icon of [tag], see [iconDrawable].
- */
-@Composable
-fun TagIconView(
-    tag: Tag,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-    tint: Color = LocalContentColor.current,
-) {
-    Icon(
-        painterResource(tag.iconDrawable),
-        contentDescription = contentDescription,
-        tint = tint,
-        modifier = modifier,
-    )
-}

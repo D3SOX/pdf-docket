@@ -52,9 +52,9 @@
     <string name="dialog_document_name_title">Cambia nome documento</string>
     <string name="export_filtered">Esporta attualmente filtrato</string>
     <string name="delete_filtered">Elimina attualmente filtrato</string>
-    <!--suppress MissingQuantity -->
     <plurals name="dialog_delete_filtered_confirmation_text">
         <item quantity="one">Vuoi davvero eliminare %d documento dall\'app?</item>
+        <item quantity="many">Vuoi davvero eliminare %d di documenti dall\'app?</item>
         <item quantity="other">Vuoi davvero eliminare %d documenti dall\'app?</item>
     </plurals>
     <string name="preference_barcode">Estrai codici a barre</string>

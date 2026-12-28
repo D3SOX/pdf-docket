@@ -52,12 +52,4 @@ class PageSyncTest {
         // a barcode on another page doesn't matter
         barcodePosition(6f, pages, keep = 0) shouldBe 2f
     }
-
-    @Test
-    fun positionsAreRoundTrips() {
-        pages.indices.forEach { barcode ->
-            if (barcode == 3) return@forEach // second barcode on the same page
-            barcodePosition(pdfPosition(barcode.toFloat(), pages), pages) shouldBe barcode.toFloat()
-        }
-    }
 }

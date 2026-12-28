@@ -7,6 +7,7 @@ import me.d3sox.pdfwallet.db.DocumentPosition
 import me.d3sox.pdfwallet.documents.DocumentEditor
 import me.d3sox.pdfwallet.documents.DocumentFilter
 import me.d3sox.pdfwallet.documents.DocumentList
+import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.render.BarcodeScan
 import me.d3sox.pdfwallet.render.DocumentRenderer
 import me.d3sox.pdfwallet.settings.AppSettings
@@ -31,7 +32,7 @@ class DocumentDetailsViewModel @AssistedInject constructor(
     filter: DocumentFilter,
     private val renderer: DocumentRenderer,
     private val settingsRepository: SettingsRepository,
-    private val positions: DocumentPositions,
+    private val repository: DocumentRepository,
     val editor: DocumentEditor,
 ) : ViewModel() {
 
@@ -42,7 +43,7 @@ class DocumentDetailsViewModel @AssistedInject constructor(
     val documentList: StateFlow<DocumentList?> = flow {
         initialArchiveShown.await()
         emitAll(filter.documentList)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), null)
 
     /** The scan of the document with its [chosen] barcodes */
     fun scanBarcodes(id: String, settings: AppSettings, chosen: Set<String>): Flow<BarcodeScan> =
@@ -51,9 +52,9 @@ class DocumentDetailsViewModel @AssistedInject constructor(
 
     suspend fun page(id: String, pageIndex: Int): Bitmap? = renderer.page(id, pageIndex)
 
-    suspend fun position(id: String): DocumentPosition? = positions.get(id)
+    suspend fun position(id: String): DocumentPosition? = repository.position(id)
 
-    fun savePosition(id: String, barcode: Int, page: Int) = positions.save(id, barcode, page)
+    fun savePosition(id: String, barcode: Int, page: Int) = editor.savePosition(id, barcode, page)
 
     fun onToggleHalfSizeBarcodes() = viewModelScope.launch {
         settingsRepository.update { it.copy(halfSizeBarcodes = !it.halfSizeBarcodes) }
@@ -71,9 +72,5 @@ class DocumentDetailsViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(initialDocumentId: String): DocumentDetailsViewModel
-    }
-
-    private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
     }
 }

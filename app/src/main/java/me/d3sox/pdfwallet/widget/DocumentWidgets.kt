@@ -17,14 +17,13 @@ import androidx.core.content.edit
 import androidx.core.graphics.scale
 import me.d3sox.pdfwallet.MainActivity
 import me.d3sox.pdfwallet.R
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import me.d3sox.pdfwallet.di.ApplicationScope
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.documents.openDocumentIntent
 import me.d3sox.pdfwallet.render.DocumentRenderer
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -64,7 +63,6 @@ private const val NAME_HEIGHT_DP = 48
 @Singleton
 class DocumentWidgets @Inject constructor(
     @ApplicationContext private val context: Context,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
     private val documentRepository: DocumentRepository,
     private val renderer: DocumentRenderer,
     private val settingsRepository: SettingsRepository,
@@ -81,7 +79,7 @@ class DocumentWidgets @Inject constructor(
 
     /** Returns once the widget opens the document, searching it for the widget's barcode can take a while longer. */
     suspend fun setDocument(widgetId: Int, documentId: String) {
-        withContext(dispatcher) {
+        withContext(Dispatchers.IO) {
             // written right away, the process may stop once the widget is added
             documentIds.edit(commit = true) { putString(widgetId.toString(), documentId) }
         }
@@ -122,7 +120,7 @@ class DocumentWidgets @Inject constructor(
             .collectLatest { update(manager.getAppWidgetIds(component)) }
     }
 
-    private suspend fun widgetIds(documentId: String): IntArray = withContext(dispatcher) {
+    private suspend fun widgetIds(documentId: String): IntArray = withContext(Dispatchers.IO) {
         manager.getAppWidgetIds(component)
             .filter { documentIds.getString(it.toString(), null) == documentId }
             .toIntArray()
@@ -134,7 +132,7 @@ class DocumentWidgets @Inject constructor(
         val searchDeadline = TimeSource.Monotonic.markNow() + barcodeSearchBudget
         widgetIds.forEach { widgetId ->
             // still being added, until a document is picked
-            val documentId = withContext(dispatcher) { documentIds.getString(widgetId.toString(), null) }
+            val documentId = withContext(Dispatchers.IO) { documentIds.getString(widgetId.toString(), null) }
                 ?: return@forEach
             manager.updateAppWidget(widgetId, views(widgetId, documentId, requireAuthentication, searchDeadline))
         }

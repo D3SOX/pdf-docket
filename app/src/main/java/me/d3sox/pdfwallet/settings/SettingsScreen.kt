@@ -8,12 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -32,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -53,13 +49,12 @@ import me.d3sox.pdfwallet.ui.components.IconColor
 import me.d3sox.pdfwallet.ui.components.SettingsGroup
 import me.d3sox.pdfwallet.ui.components.SettingsGroupScope
 import me.d3sox.pdfwallet.ui.components.SettingsRow
-import me.d3sox.pdfwallet.ui.components.SettingsSwitchRow
 import me.d3sox.pdfwallet.ui.components.SingleChoiceDialog
+import me.d3sox.pdfwallet.ui.components.switchItem
 import me.d3sox.pdfwallet.ui.theme.supportsDynamicColor
 
 private enum class SettingsDialog { LOCK_TIMEOUT, BARCODE_MODE, THEME, TAG_FILTER_MODE }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -396,28 +391,6 @@ private fun Resources.message(message: BackupMessage): String = when (message) {
     BackupMessage.NotABackup -> getString(R.string.error_not_a_backup)
     BackupMessage.NewerBackup -> getString(R.string.error_newer_backup)
     BackupMessage.RestoreFailed -> getString(R.string.error_reading_backup)
-}
-
-@Suppress("LongParameterList")
-private fun SettingsGroupScope.switchItem(
-    title: Int,
-    icon: Int,
-    color: IconColor,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    summary: Int? = null,
-    enabled: Boolean = true,
-) = row { shapes ->
-    SettingsSwitchRow(
-        shapes = shapes,
-        title = stringResource(title),
-        summary = summary?.let { stringResource(it) },
-        icon = icon,
-        iconColor = color,
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-    )
 }
 
 private fun SettingsGroupScope.choiceItem(title: Int, value: Int, icon: Int, color: IconColor, onClick: () -> Unit) =

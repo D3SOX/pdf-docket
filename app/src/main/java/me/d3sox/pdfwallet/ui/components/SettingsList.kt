@@ -1,6 +1,7 @@
 package me.d3sox.pdfwallet.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.d3sox.pdfwallet.R
 
@@ -38,20 +39,19 @@ enum class IconColor(
     private val lightContainer: Long,
     private val lightContent: Long,
     private val darkContainer: Long,
-    private val darkContent: Long,
 ) {
-    BLUE(0xFFD6E3FF, 0xFF1D4F91, 0xFF1F3F6E, 0xFFD6E3FF),
-    GREEN(0xFFC8EFC9, 0xFF1E6B2E, 0xFF1F4D29, 0xFFC8EFC9),
-    AMBER(0xFFFFE8A3, 0xFF7A5900, 0xFF5C4300, 0xFFFFE8A3),
-    ORANGE(0xFFFFDBC8, 0xFF8A3E00, 0xFF6B3000, 0xFFFFDBC8),
-    RED(0xFFFFDAD6, 0xFF9C1C1C, 0xFF7A1F1F, 0xFFFFDAD6),
-    PURPLE(0xFFEADDFF, 0xFF5B3A9A, 0xFF47307A, 0xFFEADDFF),
-    TEAL(0xFFBEEFEA, 0xFF00695F, 0xFF004F48, 0xFFBEEFEA),
-    PINK(0xFFFFD8EC, 0xFF8E2465, 0xFF6E1B4E, 0xFFFFD8EC),
+    BLUE(0xFFD6E3FF, 0xFF1D4F91, 0xFF1F3F6E),
+    GREEN(0xFFC8EFC9, 0xFF1E6B2E, 0xFF1F4D29),
+    AMBER(0xFFFFE8A3, 0xFF7A5900, 0xFF5C4300),
+    ORANGE(0xFFFFDBC8, 0xFF8A3E00, 0xFF6B3000),
+    RED(0xFFFFDAD6, 0xFF9C1C1C, 0xFF7A1F1F),
+    PURPLE(0xFFEADDFF, 0xFF5B3A9A, 0xFF47307A),
+    TEAL(0xFFBEEFEA, 0xFF00695F, 0xFF004F48),
+    PINK(0xFFFFD8EC, 0xFF8E2465, 0xFF6E1B4E),
     ;
 
     fun container(dark: Boolean) = Color(if (dark) darkContainer else lightContainer)
-    fun content(dark: Boolean) = Color(if (dark) darkContent else lightContent)
+    fun content(dark: Boolean) = Color(if (dark) lightContainer else lightContent)
 }
 
 @Composable
@@ -83,14 +83,10 @@ class SettingsGroupScope {
     }
 }
 
-/**
- * Rows in a segmented list with rounded ends, under an optional [title].
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsGroup(title: String?, modifier: Modifier = Modifier, content: SettingsGroupScope.() -> Unit) {
+fun SettingsGroup(title: String?, content: SettingsGroupScope.() -> Unit) {
     val rows = SettingsGroupScope().apply(content).rows
-    Column(modifier.padding(horizontal = 16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
         if (title != null) {
             Text(
                 text = title,
@@ -110,7 +106,6 @@ fun SettingsGroup(title: String?, modifier: Modifier = Modifier, content: Settin
 /**
  * The segmented list colors, but without highlighting checked rows, so each group keeps one background.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun segmentedColorsWithoutSelection() = ListItemDefaults.segmentedColors().run {
     copy(
@@ -128,12 +123,7 @@ fun segmentedColorsWithoutSelection() = ListItemDefaults.segmentedColors().run {
  */
 fun ListItemShapes.withoutSelection(): ListItemShapes = copy(selectedShape = shape)
 
-/**
- * A clickable row of a [SettingsGroup].
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-@Suppress("LongParameterList")
 fun SettingsRow(
     shapes: ListItemShapes,
     title: String,
@@ -156,22 +146,16 @@ fun SettingsRow(
     }
 }
 
-/**
- * A row of a [SettingsGroup] with a switch.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
 @Suppress("LongParameterList")
-fun SettingsSwitchRow(
-    shapes: ListItemShapes,
-    title: String,
+fun SettingsGroupScope.switchItem(
+    @StringRes title: Int,
     @DrawableRes icon: Int,
-    iconColor: IconColor,
+    color: IconColor,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    summary: String? = null,
+    @StringRes summary: Int? = null,
     enabled: Boolean = true,
-) {
+) = row { shapes ->
     ListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -179,22 +163,20 @@ fun SettingsSwitchRow(
         shapes = shapes,
         colors = segmentedColorsWithoutSelection(),
         verticalAlignment = Alignment.CenterVertically,
-        leadingContent = { SettingsIcon(icon, iconColor) },
-        supportingContent = summary?.let { { Text(it) } },
-        trailingContent = { IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        leadingContent = { SettingsIcon(icon, color) },
+        supportingContent = summary?.let { { Text(stringResource(it)) } },
+        trailingContent = { IconSwitch(checked, enabled) },
     ) {
-        Text(title)
+        Text(stringResource(title))
     }
 }
 
-/**
- * A switch with a check mark when on and a dash when off.
- */
+/** A switch with a check mark when on and a dash when off, whose row handles the taps. */
 @Composable
-fun IconSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
+private fun IconSwitch(checked: Boolean, enabled: Boolean) {
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = null,
         enabled = enabled,
         thumbContent = {
             Icon(

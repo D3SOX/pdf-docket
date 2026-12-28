@@ -22,7 +22,6 @@ data class DocumentList(
     val all: List<Document>,
     val visible: List<Document>,
     val tags: List<Tag>,
-    val query: String,
     val selectedTagIds: Set<Long>,
     /** whether [all] are the archived documents */
     val archive: Boolean,
@@ -79,7 +78,6 @@ class DocumentFilter @Inject constructor(
                 .filter { it.matches(query.orEmpty().trim(), existingSelection, settings) }
                 .sortedWith(settings.sortOrder.comparator),
             tags = tags,
-            query = query.orEmpty(),
             selectedTagIds = existingSelection,
             archive = archive,
         )
@@ -98,7 +96,7 @@ class DocumentFilter @Inject constructor(
         selectedTagIds.value = emptySet()
     }
 
-    /** Clears the filters and shows the archived documents if [archive], the others otherwise */
+    /** Clears the filters and switches between the archive and the other documents. */
     fun show(archive: Boolean) {
         clear()
         this.archive.value = archive

@@ -45,11 +45,11 @@ class DocumentTileService : TileService() {
         scope.launch {
             val target = target()
             val tile = qsTile ?: return@launch
-            tile.state = if (target.name != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.label = target.visibleName ?: getString(R.string.app_name)
+            tile.state = if (target != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.label = target?.visibleName ?: getString(R.string.app_name)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = when {
-                    target.name == null -> getString(R.string.tile_no_document)
+                    target == null -> getString(R.string.tile_no_document)
                     target.visibleName != null -> getString(R.string.app_name)
                     else -> null
                 }
@@ -65,7 +65,7 @@ class DocumentTileService : TileService() {
 
     override fun onClick() {
         scope.launch {
-            val intent = target().documentId?.let(::openDocumentIntent)
+            val intent = target()?.let { openDocumentIntent(it.documentId) }
                 ?: Intent(this@DocumentTileService, MainActivity::class.java)
             if (isLocked) unlockAndRun { open(intent) } else open(intent)
         }
@@ -76,16 +76,14 @@ class DocumentTileService : TileService() {
         super.onDestroy()
     }
 
-    private suspend fun target(): Target {
+    /** null without a document, e.g. after it was deleted */
+    private suspend fun target(): Target? {
         val settings = settingsRepository.settings.first()
-        val id = settings.quickSettingsDocumentId
-        val name = id?.let { documentRepository.name(it) }
-        return Target(
-            documentId = id.takeIf { name != null },
-            name = name,
+        val id = settings.quickSettingsDocumentId ?: return null
+        return documentRepository.name(id)?.let { name ->
             // the tile is also shown on the lock screen
-            visibleName = name.takeUnless { settings.requireAuthentication },
-        )
+            Target(id, visibleName = name.takeUnless { settings.requireAuthentication })
+        }
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -106,8 +104,8 @@ class DocumentTileService : TileService() {
         }
     }
 
-    /** [documentId] is null if there is no document for the tile, [visibleName] while the app is locked */
-    private class Target(val documentId: String?, val name: String?, val visibleName: String?)
+    /** The document of the tile, [visibleName] is null if the app can be locked, which hides names */
+    private class Target(val documentId: String, val visibleName: String?)
 }
 
 /**

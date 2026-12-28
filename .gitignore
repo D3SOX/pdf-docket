@@ -4,11 +4,11 @@
 /local.properties
 /.idea
 .DS_Store
-/build
+build/
+/app/release
 /captures
 .externalNativeBuild
 .cxx
-local.properties
 /credentials
 *.swp
 bundletool.jar

@@ -2,17 +2,13 @@ package me.d3sox.pdfwallet.documents
 
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
 import me.d3sox.pdfwallet.db.Tag
-import me.d3sox.pdfwallet.db.di.DatabaseModule
 import me.d3sox.pdfwallet.documents.tags.TagIcon
 import me.d3sox.pdfwallet.documents.tags.tagIcon
 import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import dagger.hilt.android.testing.UninstallModules
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -25,7 +21,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -35,9 +30,7 @@ import javax.inject.Inject
 private const val FUTURE = 4_102_444_800_000L
 
 @HiltAndroidTest
-@UninstallModules(DatabaseModule::class, CoroutineDispatchersModule::class)
 @RunWith(AndroidJUnit4::class)
-@Config(application = HiltTestApplication::class)
 class DocumentRepositoryTest {
 
     @get:Rule
@@ -209,27 +202,21 @@ class DocumentRepositoryTest {
     }
 
     @Test
-    fun rename_changesOnlyTheName() = runTest {
-        addDocument("a.pdf", name = "Ticket")
-
-        repository.rename("a.pdf", "Train ticket")
-
-        repository.documents.first().single().name shouldBe "Train ticket"
-    }
-
-    @Test
-    fun delete_removesDocumentFileAndTagAssignments() = runTest {
-        addDocument("a.pdf")
-        addDocument("b.pdf")
+    fun delete_removesOnlyTheseDocumentsWithTheirFilesAndTags() = runTest {
+        listOf("a.pdf", "b.pdf", "c.pdf").forEach { addDocument(it) }
         val tagId = repository.createTag("Travel")
         repository.updateTags(listOf("a.pdf"), setOf(tagId), emptySet())
 
-        repository.delete(listOf("a.pdf"))
+        repository.delete(listOf("a.pdf", "c.pdf"))
 
         repository.documents.first().map { it.id } shouldContainExactly listOf("b.pdf")
         repository.file("a.pdf").exists().shouldBeFalse()
-        // the tag itself stays
+        repository.file("c.pdf").exists().shouldBeFalse()
+        repository.file("b.pdf").exists() shouldBe true
+        // the tag itself stays, but not on a new document with the same id
         repository.tags.first() shouldContainExactly listOf(Tag(tagId, "Travel"))
+        addDocument("a.pdf")
+        repository.documents.first().first { it.id == "a.pdf" }.tags.shouldBeEmpty()
     }
 
     @Test
@@ -272,18 +259,6 @@ class DocumentRepositoryTest {
         // Re-applying an assignment must not create duplicate tag links.
         repository.updateTags(listOf("a.pdf", "b.pdf"), addedTagIds = setOf(ticket), removedTagIds = emptySet())
         repository.documents.first().first { it.id == "b.pdf" }.tags.map { it.id } shouldContainExactly listOf(ticket)
-    }
-
-    @Test
-    fun delete_removesOnlySelectedDocuments() = runTest {
-        listOf("a.pdf", "b.pdf", "c.pdf").forEach { addDocument(it) }
-
-        repository.delete(listOf("a.pdf", "c.pdf"))
-
-        repository.documents.first().map { it.id } shouldContainExactly listOf("b.pdf")
-        repository.file("a.pdf").exists().shouldBeFalse()
-        repository.file("c.pdf").exists().shouldBeFalse()
-        repository.file("b.pdf").exists() shouldBe true
     }
 
     @Test

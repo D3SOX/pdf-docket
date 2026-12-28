@@ -20,8 +20,6 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      JAVA_VERSION: '21'
 
     steps:
     - name: Checkout repo
@@ -33,7 +31,7 @@ jobs:
     - name: Set up JDK
       uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
       with:
-        java-version: ${{ env.JAVA_VERSION }}
+        java-version: '21'
         distribution: 'temurin'
         cache: 'gradle'
     - name: Cache the Android files of Robolectric
@@ -68,16 +66,14 @@ jobs:
       with:
         name: test_reports
         path: |
-          */build/reports/detekt/detekt.html
-          */build/reports/lint-results-debug.html
-          */build/reports/tests/testDebugUnitTest/
+          app/build/reports/detekt/detekt.html
+          app/build/reports/lint-results-debug.html
+          app/build/reports/tests/testDebugUnitTest/
 
   instrumented-tests:
 
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      JAVA_VERSION: '21'
 
     steps:
     - name: Checkout repo
@@ -87,7 +83,7 @@ jobs:
     - name: Set up JDK
       uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
       with:
-        java-version: ${{ env.JAVA_VERSION }}
+        java-version: '21'
         distribution: 'temurin'
         cache: 'gradle'
     - name: Enable KVM

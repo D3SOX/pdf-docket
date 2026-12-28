@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -26,11 +25,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +49,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.documents.Document
-import me.d3sox.pdfwallet.ui.components.ExpressiveMenu
+import me.d3sox.pdfwallet.ui.components.MenuButton
 import me.d3sox.pdfwallet.ui.components.selectable
 
 private const val MAX_PAGE_DOTS = 10
@@ -103,23 +99,17 @@ internal fun ViewModeBar(selected: ViewMode, onSelect: (ViewMode) -> Unit) {
  */
 @Composable
 internal fun ViewModeMenuButton(selected: ViewMode, onSelect: (ViewMode) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val onDismiss = { expanded = false }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(painterResource(selected.icon), contentDescription = stringResource(R.string.switch_view))
-        }
-        ExpressiveMenu(expanded = expanded, onDismissRequest = onDismiss) {
-            group {
-                ViewMode.entries.forEach { mode ->
-                    selectable(
-                        text = { stringResource(mode.label) },
-                        icon = { Icon(painterResource(mode.icon), contentDescription = null) },
-                        selected = mode == selected,
-                        onDismiss = onDismiss,
-                        onClick = { onSelect(mode) },
-                    )
-                }
+    MenuButton(
+        icon = { Icon(painterResource(selected.icon), contentDescription = stringResource(R.string.switch_view)) },
+    ) {
+        group {
+            ViewMode.entries.forEach { mode ->
+                selectable(
+                    text = { stringResource(mode.label) },
+                    icon = { Icon(painterResource(mode.icon), contentDescription = null) },
+                    selected = mode == selected,
+                    onClick = { onSelect(mode) },
+                )
             }
         }
     }
@@ -172,8 +162,6 @@ private fun fittingStyle(labels: List<String>, style: TextStyle, maxWidth: Dp): 
         style.copy(fontSize = fontSize)
     }
 }
-
-internal enum class PageIndicatorStyle { DOTS, NUMBERED_DOTS }
 
 /**
  * A row of dots below the horizontally swiped pages, or a page count for long documents and when the dots

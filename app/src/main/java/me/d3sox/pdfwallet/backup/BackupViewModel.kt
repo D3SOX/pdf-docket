@@ -57,7 +57,6 @@ class BackupViewModel @Inject constructor(
         _state.value = BackupState.Idle
     }
 
-    @Suppress("SwallowedException")
     fun onExportFileSelected(uri: Uri?) {
         val password = exportPassword
         exportPassword = null
@@ -72,9 +71,9 @@ class BackupViewModel @Inject constructor(
             val message = try {
                 repository.export(uri, password)
                 BackupMessage.Created
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 BackupMessage.CreateFailed
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
                 BackupMessage.CreateFailed
             }
             _state.value = BackupState.Idle
@@ -86,25 +85,24 @@ class BackupViewModel @Inject constructor(
         _state.value = BackupState.AskingRestorePassword(uri)
     }
 
-    @Suppress("SwallowedException")
     fun onRestorePasswordEntered(password: String) {
         val uri = (state.value as? BackupState.AskingRestorePassword)?.uri ?: return
         viewModelScope.launch {
             _state.value = BackupState.RestoringBackup
             val message = try {
                 BackupMessage.Restored(repository.restore(uri, password))
-            } catch (e: InvalidCipherTextIOException) {
+            } catch (_: InvalidCipherTextIOException) {
                 _state.value = BackupState.AskingRestorePassword(uri, isWrongPassword = true)
                 return@launch
-            } catch (e: NotABackupException) {
+            } catch (_: NotABackupException) {
                 BackupMessage.NotABackup
-            } catch (e: NewerBackupException) {
+            } catch (_: NewerBackupException) {
                 BackupMessage.NewerBackup
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 BackupMessage.RestoreFailed
-            } catch (e: JSONException) {
+            } catch (_: JSONException) {
                 BackupMessage.RestoreFailed
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
                 BackupMessage.RestoreFailed
             }
             _state.value = BackupState.Idle

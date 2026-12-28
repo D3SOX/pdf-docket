@@ -49,8 +49,6 @@ fun BackupDialogs(
             title = stringResource(R.string.dialog_restore_password_title),
             label = stringResource(R.string.password),
             isPassword = true,
-            // closes once the restore succeeds, stays open on a wrong password
-            dismissOnConfirm = false,
             errorText = if (state.isWrongPassword) stringResource(R.string.wrong_password) else null,
             onConfirm = onRestorePasswordEntered,
             onDismiss = onDismiss,
@@ -107,7 +105,6 @@ private fun NewPasswordDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit
 }
 
 @Composable
-@Suppress("LongParameterList")
 private fun PasswordField(
     value: String,
     onValueChange: (String) -> Unit,

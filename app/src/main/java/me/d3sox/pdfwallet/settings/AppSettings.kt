@@ -1,5 +1,8 @@
 package me.d3sox.pdfwallet.settings
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import me.d3sox.pdfwallet.R
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -21,16 +24,16 @@ enum class TagFilterMode { ALL, ANY }
 
 enum class DocumentLayout { GRID, LIST }
 
-enum class SortOrder {
-    IMPORT_DATE_DESC,
-    IMPORT_DATE_ASC,
+enum class SortOrder(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    IMPORT_DATE_DESC(R.string.sort_import_date_desc, R.drawable.mdi_sort_calendar_descending),
+    IMPORT_DATE_ASC(R.string.sort_import_date_asc, R.drawable.mdi_sort_calendar_ascending),
     /** by the reminder, or else the last day before the document gets archived automatically */
-    UPCOMING_DATE,
-    NAME_ASC,
-    NAME_DESC,
-    SIZE_DESC,
-    SIZE_ASC,
-    MANUAL,
+    UPCOMING_DATE(R.string.sort_upcoming_date, R.drawable.event_upcoming_24px),
+    NAME_ASC(R.string.sort_name_asc, R.drawable.mdi_sort_alphabetical_ascending),
+    NAME_DESC(R.string.sort_name_desc, R.drawable.mdi_sort_alphabetical_descending),
+    SIZE_DESC(R.string.sort_size_desc, R.drawable.mdi_sort_numeric_descending),
+    SIZE_ASC(R.string.sort_size_asc, R.drawable.mdi_sort_numeric_ascending),
+    MANUAL(R.string.sort_manual, R.drawable.drag_indicator_24px),
 }
 
 data class AppSettings(
