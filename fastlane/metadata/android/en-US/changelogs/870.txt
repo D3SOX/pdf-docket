@@ -1,0 +1,8 @@
+- Sort documents by their upcoming reminder or archive date.
+- Reminders come on time and stay until their day is over.
+- Fixed a crash when unlocking with a fingerprint on Android 7 to 8.1.
+- Fixed lost backups, stopped restores, and documents reopening as another one.
+- Restoring a backup no longer adds documents twice.
+- Tags of a document now change with "Save", as for several documents.
+- PDF pages stay sharp after a restart.
+- Corrected translations.

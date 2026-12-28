@@ -9,8 +9,8 @@ android {
         applicationId = "me.d3sox.pdfwallet"
         // Bump both before tagging a release. The release workflow checks that the tag matches versionName,
         // and F-Droid reads both from here to detect updates.
-        versionCode = 869
-        versionName = "1.15.0"
+        versionCode = 870
+        versionName = "1.16.0"
 
         testInstrumentationRunner = "me.d3sox.pdfwallet.HiltTestRunner"
     }
