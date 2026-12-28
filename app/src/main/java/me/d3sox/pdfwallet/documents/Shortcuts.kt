@@ -33,6 +33,8 @@ fun Context.openDocumentIntent(id: String): Intent = Intent(this, MainActivity::
 fun Context.canAddToHomeScreen(): Boolean = ShortcutManagerCompat.isRequestPinShortcutSupported(this)
 
 fun Context.addToHomeScreen(document: Document) {
+    // pinning one that is greyed out throws
+    enableShortcut(document.id, document.name)
     ShortcutManagerCompat.requestPinShortcut(this, documentShortcut(document.id, document.name), null)
 }
 
@@ -52,6 +54,11 @@ fun Context.removeRecentShortcuts() {
 /** Updates the label of the document's home screen shortcut, if there is one. */
 fun Context.renameShortcut(id: String, name: String) {
     ShortcutManagerCompat.updateShortcuts(this, listOf(documentShortcut(id, name)))
+}
+
+/** Brings back the document's home screen shortcut, if it was greyed out by [disableShortcuts]. */
+fun Context.enableShortcut(id: String, name: String) {
+    ShortcutManagerCompat.enableShortcuts(this, listOf(documentShortcut(id, name)))
 }
 
 /** Apps can't remove home screen shortcuts, so the ones of deleted documents are greyed out. */

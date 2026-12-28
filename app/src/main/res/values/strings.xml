@@ -112,7 +112,6 @@
     <string name="back">Back</string>
     <string name="more_options">More options</string>
     <string name="close_search">Close search</string>
-    <string name="show_barcode">Show barcode</string>
     <string name="filter_by_tag">Filter by tag</string>
     <string name="view_barcode">Barcode</string>
     <string name="view_pdf">PDF</string>

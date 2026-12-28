@@ -1,12 +1,15 @@
 package me.d3sox.pdfwallet.ui.components
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
@@ -40,6 +43,16 @@ import androidx.compose.ui.unit.dp
 import me.d3sox.pdfwallet.R
 
 private const val MULTI_LINE_MAX_LINES = 6
+
+/** Keeps the app from locking itself while text is entered, as the keyboard doesn't count as using the app. */
+@Composable
+fun <T> whileTyping(onValueChange: (T) -> Unit): (T) -> Unit {
+    val activity = LocalActivity.current
+    return {
+        activity?.onUserInteraction()
+        onValueChange(it)
+    }
+}
 
 @Composable
 fun ConfirmDialog(
@@ -102,11 +115,14 @@ fun TextInputDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 text?.let { Text(it) }
                 OutlinedTextField(
                     value = value,
-                    onValueChange = { value = it },
+                    onValueChange = whileTyping { value = it },
                     label = { Text(label) },
                     isError = errorText != null,
                     supportingText = errorText?.let { { Text(it) } },
@@ -150,7 +166,9 @@ fun <T> SingleChoiceDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                modifier = Modifier.selectableGroup(),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .selectableGroup(),
             ) {
                 options.forEachIndexed { index, option ->
                     ListItem(

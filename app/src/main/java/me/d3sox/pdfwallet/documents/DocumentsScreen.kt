@@ -87,7 +87,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.db.Tag
-import me.d3sox.pdfwallet.documents.tags.BulkTagsDialog
+import me.d3sox.pdfwallet.documents.tags.AssignTagsDialog
 import me.d3sox.pdfwallet.documents.tags.ManageTagsDialog
 import me.d3sox.pdfwallet.documents.tags.iconDrawable
 import me.d3sox.pdfwallet.settings.AppSettings
@@ -99,6 +99,7 @@ import me.d3sox.pdfwallet.ui.components.ExpressiveMenu
 import me.d3sox.pdfwallet.ui.components.action
 import me.d3sox.pdfwallet.ui.components.checkable
 import me.d3sox.pdfwallet.ui.components.selectable
+import me.d3sox.pdfwallet.ui.components.whileTyping
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
@@ -126,7 +127,7 @@ fun DocumentsScreen(
 ) {
     val documentList by vm.documentList.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
-    var isSearching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+    val isSearching = query != null
     var documentDialog by rememberSaveable(stateSaver = DocumentDialog.Saver) { mutableStateOf<DocumentDialog?>(null) }
     var listDialog by rememberSaveable { mutableStateOf<ListDialog?>(null) }
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -149,10 +150,7 @@ fun DocumentsScreen(
         }
     }
 
-    val closeSearch = {
-        isSearching = false
-        vm.onQueryChange("")
-    }
+    val closeSearch = { vm.onQueryChange(null) }
     // Search and selection consume back before screen navigation.
     BackHandler(enabled = isSearching, onBack = closeSearch)
     BackHandler(enabled = isSelecting, onBack = clearSelection)
@@ -174,29 +172,26 @@ fun DocumentsScreen(
                     onDelete = { selectionDialog = SelectionDialog.DELETE },
                 )
             } else DocumentsTopBar(
-                isSearching = isSearching,
                 isArchive = isArchive,
                 query = query,
                 hasDocuments = !list?.all.isNullOrEmpty(),
+                hasVisibleDocuments = !list?.visible.isNullOrEmpty(),
                 settings = settings,
                 isFiltered = list?.isFiltered == true,
                 tags = list?.tags.orEmpty(),
                 selectedTagIds = list?.selectedTagIds.orEmpty(),
                 onToggleTag = vm::onToggleTag,
                 onQueryChange = vm::onQueryChange,
-                onOpenSearch = { isSearching = true },
+                onOpenSearch = { vm.onQueryChange("") },
                 onCloseSearch = closeSearch,
                 onSortOrderSelected = vm::onSortOrderSelected,
                 onToggleLayout = vm::onToggleLayout,
                 onWarning = { listDialog = ListDialog.LOCK_SCREEN_WARNING },
                 onManageTags = { listDialog = ListDialog.MANAGE_TAGS },
-                onExport = { list?.visible?.takeIf { it.isNotEmpty() }?.let(context::sharePdfs) },
+                onExport = { list?.visible?.let(context::sharePdfs) },
                 onDelete = { listDialog = ListDialog.DELETE_VISIBLE },
                 onSelectAll = selectAll,
-                onOpenArchive = {
-                    isSearching = false
-                    onOpenArchive()
-                },
+                onOpenArchive = onOpenArchive,
                 onBack = onBack,
                 onLock = vm::onLock,
                 onOpenSettings = onOpenSettings,
@@ -216,7 +211,8 @@ fun DocumentsScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(LocalSnackbarHostState.current) },
+        // the document next to the list shows them
+        snackbarHost = { if (openDocumentId == null) SnackbarHost(LocalSnackbarHostState.current) },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) { innerPadding ->
         when {
@@ -227,10 +223,7 @@ fun DocumentsScreen(
                 contentPadding = innerPadding,
                 loadThumbnail = vm::thumbnail,
                 cachedThumbnail = vm::cachedThumbnail,
-                onClearFilters = {
-                    vm.onClearFilters()
-                    isSearching = false
-                },
+                onClearFilters = vm::onClearFilters,
                 asList = settings.documentLayout == DocumentLayout.LIST,
                 canReorder = settings.sortOrder == SortOrder.MANUAL,
                 onReorder = vm.editor::reorder,
@@ -263,32 +256,52 @@ fun DocumentsScreen(
         onDismiss = { listDialog = null },
     )
     if (isSelecting) {
-        when (selectionDialog) {
-            null -> Unit
-            SelectionDialog.TAGS -> BulkTagsDialog(
-                tags = list?.tags.orEmpty(),
-                documents = selectedDocuments,
-                onConfirm = { added, removed ->
-                    vm.editor.updateTags(selectedDocuments.map { it.id }, added, removed)
-                    clearSelection()
-                },
-                onCreateTag = vm.editor::createTag,
-                onDismiss = { selectionDialog = null },
-            )
-            SelectionDialog.DELETE -> ConfirmDialog(
-                text = pluralStringResource(
-                    R.plurals.dialog_delete_filtered_confirmation_text,
-                    selectedDocuments.size,
-                    selectedDocuments.size,
-                ),
-                confirmLabel = stringResource(R.string.delete),
-                onConfirm = {
-                    vm.editor.delete(selectedDocuments.map { it.id })
-                    clearSelection()
-                },
-                onDismiss = { selectionDialog = null },
-            )
-        }
+        SelectionDialogHost(
+            dialog = selectionDialog,
+            documents = selectedDocuments,
+            tags = list?.tags.orEmpty(),
+            editor = vm.editor,
+            onDone = clearSelection,
+            onDismiss = { selectionDialog = null },
+        )
+    }
+}
+
+@Composable
+private fun SelectionDialogHost(
+    dialog: SelectionDialog?,
+    documents: List<Document>,
+    tags: List<Tag>,
+    editor: DocumentEditor,
+    onDone: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val ids = documents.map { it.id }
+    when (dialog) {
+        null -> Unit
+        SelectionDialog.TAGS -> AssignTagsDialog(
+            tags = tags,
+            documents = documents,
+            onConfirm = { added, removed ->
+                editor.updateTags(ids, added, removed)
+                onDone()
+            },
+            onCreateTag = editor::createTag,
+            onDismiss = onDismiss,
+        )
+        SelectionDialog.DELETE -> ConfirmDialog(
+            text = pluralStringResource(
+                R.plurals.dialog_delete_filtered_confirmation_text,
+                documents.size,
+                documents.size,
+            ),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                editor.delete(ids)
+                onDone()
+            },
+            onDismiss = onDismiss,
+        )
     }
 }
 
@@ -337,10 +350,11 @@ private fun ListDialogHost(
 @Composable
 @Suppress("LongParameterList")
 private fun DocumentsTopBar(
-    isSearching: Boolean,
     isArchive: Boolean,
-    query: String,
+    /** null while the search is closed */
+    query: String?,
     hasDocuments: Boolean,
+    hasVisibleDocuments: Boolean,
     settings: AppSettings,
     isFiltered: Boolean,
     tags: List<Tag>,
@@ -365,7 +379,7 @@ private fun DocumentsTopBar(
 ) {
     TopAppBar(
         title = {
-            if (isSearching) {
+            if (query != null) {
                 SearchField(query, onQueryChange)
             } else if (isArchive) {
                 Text(stringResource(R.string.archive_title))
@@ -383,7 +397,7 @@ private fun DocumentsTopBar(
             }
         },
         navigationIcon = {
-            if (isSearching) {
+            if (query != null) {
                 IconButton(onClick = onCloseSearch) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_search))
                 }
@@ -403,7 +417,7 @@ private fun DocumentsTopBar(
                     )
                 }
             }
-            if (hasDocuments && !isSearching) {
+            if (hasDocuments && query == null) {
                 IconButton(onClick = onOpenSearch) {
                     Icon(painterResource(R.drawable.search_24), contentDescription = stringResource(R.string.search))
                 }
@@ -416,6 +430,7 @@ private fun DocumentsTopBar(
             }
             OverflowMenu(
                 hasDocuments = hasDocuments,
+                hasVisibleDocuments = hasVisibleDocuments,
                 isArchive = isArchive,
                 layout = settings.documentLayout,
                 onToggleLayout = onToggleLayout,
@@ -440,7 +455,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     TextField(
         value = query,
-        onValueChange = onQueryChange,
+        onValueChange = whileTyping(onQueryChange),
         placeholder = { Text(stringResource(R.string.search_query_hint)) },
         singleLine = true,
         colors = TextFieldDefaults.colors(
@@ -533,6 +548,7 @@ private fun SortMenu(selected: SortOrder, onSelect: (SortOrder) -> Unit) {
 @Suppress("LongParameterList")
 private fun OverflowMenu(
     hasDocuments: Boolean,
+    hasVisibleDocuments: Boolean,
     isArchive: Boolean,
     layout: DocumentLayout,
     onToggleLayout: () -> Unit,
@@ -566,7 +582,7 @@ private fun OverflowMenu(
             group {
                 if (!isArchive) action(R.string.archive_title, R.drawable.archive_24px, dismiss, onOpenArchive)
                 action(R.string.menu_item_manage_tags, R.drawable.tag_24, dismiss, onManageTags)
-                if (hasDocuments) {
+                if (hasVisibleDocuments) {
                     action(R.string.select_all, R.drawable.select_all_24, dismiss, onSelectAll)
                     action(
                         if (isFiltered) R.string.export_filtered else R.string.export_all,

@@ -120,7 +120,10 @@ fun DocumentTile(
                 role = if (selectionMode) Role.Checkbox else Role.Button,
             )
             .then(dragHandle)
-            .semantics { selected = if (selectionMode) isSelected else isOpen },
+            .semantics {
+                // screen readers would otherwise announce every document as not selected
+                if (selectionMode || isOpen) selected = !selectionMode || isSelected
+            },
     ) {
         if (asListItem) {
             Row(verticalAlignment = Alignment.CenterVertically) {

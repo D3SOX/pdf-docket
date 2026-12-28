@@ -54,8 +54,8 @@
     <string name="delete_filtered">Elimina attualmente filtrato</string>
     <!--suppress MissingQuantity -->
     <plurals name="dialog_delete_filtered_confirmation_text">
-        <item quantity="one">Vuoi davvero eliminare il documento %d dall\'app?</item>
-        <item quantity="other">Vuoi davvero eliminare i documenti %d dall\'app?</item>
+        <item quantity="one">Vuoi davvero eliminare %d documento dall\'app?</item>
+        <item quantity="other">Vuoi davvero eliminare %d documenti dall\'app?</item>
     </plurals>
     <string name="preference_barcode">Estrai codici a barre</string>
     <string name="preference_barcode_disabled">Disabilitato</string>
@@ -71,7 +71,7 @@
     <string name="preference_fill_pdf_width_description">Ingrandisci le pagine a tutta la larghezza della vista e scorri per il resto, invece di mostrare l\'intera pagina</string>
     <string name="preference_force_theme">Forza tema</string>
     <string name="preference_theme_system">Sistema</string>
-    <string name="preference_theme_light">Leggero</string>
+    <string name="preference_theme_light">Chiaro</string>
     <string name="preference_theme_dark">Scuro</string>
     <string name="preference_half_size_barcodes">Mostra codici a barre di metà dimensione</string>
     <string name="preference_half_size_barcodes_description">Questo può migliorare la leggibilità per alcuni scanner di codici a barre.</string>
@@ -84,7 +84,7 @@
     <string name="preference_page_numbers">Numeri di pagina</string>
     <string name="preference_page_numbers_description">Mostra i numeri di pagina nei punti accanto ai documenti con più pagine.</string>
     <string name="preference_barcode_generation">Crea nuovo barcode</string>
-    <string name="preference_barcode_generation_description">Quando disattivato (consigliato), l’app rimuove il barcode originale, il che è migliore per i controlli dei biglietti. Quando attivato, l’app crea un nuovo barcode nitido.</string>
+    <string name="preference_barcode_generation_description">Quando disattivato (consigliato), l’app ritaglia il barcode originale, il che è migliore per i controlli dei biglietti. Quando attivato, l’app crea un nuovo barcode nitido.</string>
     <string name="menu_item_manage_tags">Gestisci tag</string>
     <string name="add_tag_dialog_text">Aggiungi tag</string>
     <string name="delete_tag_confirmation">Vuoi davvero eliminare questo tag?</string>
@@ -115,7 +115,6 @@
     <string name="back">Indietro</string>
     <string name="more_options">Altre opzioni</string>
     <string name="close_search">Chiudi ricerca</string>
-    <string name="show_barcode">Mostra codice a barre</string>
     <string name="filter_by_tag">Filtra per tag</string>
     <string name="view_barcode">Codice</string>
     <string name="view_pdf">PDF</string>

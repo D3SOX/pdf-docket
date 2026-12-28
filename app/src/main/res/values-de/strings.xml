@@ -85,7 +85,7 @@
     <string name="preference_barcode_generation_description">Wenn deaktiviert (empfohlen), schneidet die App den ursprünglichen Barcode aus, was für Ticketkontrollen am besten ist. Wenn aktiviert, erstellt die App stattdessen einen neuen, scharfen Barcode.</string>
     <string name="menu_item_manage_tags">Tags verwalten</string>
     <string name="add_tag_dialog_text">Tag hinzufügen</string>
-    <string name="delete_tag_confirmation">Möchten Sie diesen Tag wirklich löschen?</string>
+    <string name="delete_tag_confirmation">Willst du diesen Tag wirklich löschen?</string>
     <string name="dialog_tag_name_hint">Tag-Name</string>
     <string name="dialog_assign_tags_title">Tags zuweisen</string>
     <string name="filter_tag_and_mode">Alle ausgewählten Tags</string>
@@ -113,7 +113,6 @@
     <string name="back">Zurück</string>
     <string name="more_options">Weitere Optionen</string>
     <string name="close_search">Suche schließen</string>
-    <string name="show_barcode">Barcode anzeigen</string>
     <string name="filter_by_tag">Nach Tag filtern</string>
     <string name="view_barcode">Barcode</string>
     <string name="view_pdf">PDF</string>

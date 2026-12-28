@@ -40,7 +40,7 @@
     <string name="changelog_summary">Muudatused selles rakenduse versioonis</string>
     <string name="delete_all">Kustuta kõik</string>
     <string name="dialog_warning_title">Hoiatus!</string>
-    <string name="dialog_warning_description">Rakendus on hetkel seadistatud töötama nutiseadme lukustusvaate peal. See tähendab, et võõrastel võib olla võimalik näha sinu dokumente ilma nutiseadet lahti lukustamata. Androidi seadistusest saad seda muuta.</string>
+    <string name="dialog_warning_description">Rakendus on hetkel seadistatud töötama nutiseadme lukustusvaate peal. See tähendab, et võõrastel võib olla võimalik näha sinu dokumente ilma nutiseadet lahti lukustamata. Rakenduse seadistustest saad seda muuta.</string>
     <string name="lock">Lukusta</string>
     <string name="export_all">Ekspordi kõik</string>
     <string name="preference_add_show_on_locked_screen">Näita rakendust lukustusvaate peal</string>
@@ -57,10 +57,10 @@
     </plurals>
     <string name="preference_barcode">Eralda triipkoodid</string>
     <string name="preference_barcode_disabled">Pole kasutusel</string>
-    <string name="preference_barcode_regular">Regulaarsus intensiivsus</string>
+    <string name="preference_barcode_regular">Tavaline intensiivsus</string>
     <string name="preference_barcode_extended">Laiendatud (parimad võimalused tuvastamiseks)</string>
     <string name="preference_prevent_screenshots">Keela ekraanitõmmiste tegemine</string>
-    <string name="preference_prevent_screenshots_description">Kui sa autentimist ei kasuta, siis turvalisuse põhjustel ekraanitõmmiste tegemine pole kunagi lubatud.</string>
+    <string name="preference_prevent_screenshots_description">Kui kasutad autentimist, siis pole ekraanitõmmiste tegemine turvalisuse põhjustel kunagi lubatud.</string>
     <string name="preference_dynamic_color">Kasuta süsteemi värve</string>
     <string name="preference_dynamic_color_description">Kasuta sinise asemel oma taustapildi värve.</string>
     <string name="preference_invert_pdf_colors">Pööratud värvid PDF-failis</string>
@@ -113,7 +113,6 @@
     <string name="back">Tagasi</string>
     <string name="more_options">Rohkem valikuid</string>
     <string name="close_search">Sulge otsing</string>
-    <string name="show_barcode">Näita triipkoodi</string>
     <string name="filter_by_tag">Filtreeri sildi järgi</string>
     <string name="view_barcode">Triipkood</string>
     <string name="view_pdf">PDF</string>

@@ -135,7 +135,7 @@ internal fun BarcodeView(barcode: PageBarcode, halfSize: Boolean, rotated: Boole
         ) {
             Image(
                 bitmap = bitmap,
-                contentDescription = stringResource(R.string.show_barcode),
+                contentDescription = stringResource(R.string.view_barcode),
                 filterQuality = FilterQuality.None,
                 contentScale = ContentScale.FillBounds,
                 // laid out unturned, then turned into the space of the turned barcode

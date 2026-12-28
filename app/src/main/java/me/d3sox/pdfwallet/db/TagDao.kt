@@ -26,15 +26,6 @@ interface TagDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCrossRefs(crossRefs: List<CertificateTagCrossRef>)
 
-    @Query("DELETE FROM CertificateTagCrossRef WHERE certificateId = :certificateId")
-    suspend fun deleteCrossRefsForCertificate(certificateId: String)
-
-    @Transaction
-    suspend fun setTags(certificateId: String, tagIds: Collection<Long>) {
-        deleteCrossRefsForCertificate(certificateId)
-        insertCrossRefs(tagIds.map { CertificateTagCrossRef(certificateId, it) })
-    }
-
     @Query("DELETE FROM CertificateTagCrossRef WHERE certificateId IN (:certificateIds) AND tagId IN (:tagIds)")
     suspend fun deleteTags(certificateIds: List<String>, tagIds: Set<Long>)
 

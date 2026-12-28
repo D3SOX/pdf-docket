@@ -52,8 +52,6 @@ class DocumentEditor @Inject constructor(
     /** null to remove it */
     fun setReminder(id: String, reminder: Reminder?) = scope.launch { repository.setReminder(id, reminder) }
 
-    fun setTags(id: String, tagIds: Set<Long>) = scope.launch { repository.setTags(id, tagIds) }
-
     fun updateTags(ids: List<String>, addedTagIds: Set<Long>, removedTagIds: Set<Long>) = scope.launch {
         repository.updateTags(ids, addedTagIds, removedTagIds)
     }

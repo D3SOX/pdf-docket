@@ -13,8 +13,10 @@ import me.d3sox.pdfwallet.db.Tag
 import me.d3sox.pdfwallet.db.TagDao
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.documents.DocumentRepository
+import me.d3sox.pdfwallet.documents.enableShortcut
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -55,22 +57,25 @@ class BackupRepository @Inject constructor(
         // e.g. a file that was deleted outside of the app, which would otherwise fail the whole backup
         val documents = documentRepository.documents.first().filter { documentRepository.file(it.id).exists() }
         val tags = documentRepository.tags.first()
+        // truncates an existing file, its old end would otherwise break the authentication tag.
+        // An existing backup that can't be opened is kept
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
         try {
-            // truncates an existing file, its old end would otherwise break the authentication tag
-            val output = context.contentResolver.openOutputStream(uri, "wt")
-                ?: throw FileNotFoundException(uri.toString())
-            ZipOutputStream(BackupCipher.encrypt(output.buffered(), password)).use { zip ->
-                zip.putNextEntry(ZipEntry(METADATA_ENTRY))
-                zip.write(metadata(documents, tags).toString().toByteArray())
-                zip.closeEntry()
-                documents.forEach { document ->
-                    zip.putNextEntry(ZipEntry(DOCUMENTS_DIRECTORY + document.id))
-                    documentRepository.file(document.id).inputStream().use { it.copyTo(zip) }
+            output.use {
+                ZipOutputStream(BackupCipher.encrypt(it.buffered(), password)).use { zip ->
+                    zip.putNextEntry(ZipEntry(METADATA_ENTRY))
+                    zip.write(metadata(documents, tags).toString().toByteArray())
                     zip.closeEntry()
+                    documents.forEach { document ->
+                        zip.putNextEntry(ZipEntry(DOCUMENTS_DIRECTORY + document.id))
+                        documentRepository.file(document.id).inputStream().use { file -> file.copyTo(zip) }
+                        zip.closeEntry()
+                    }
                 }
             }
         } catch (e: IOException) {
-            discard(uri)
+            // it's already truncated and can't be restored
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
             throw e
         }
     }
@@ -84,25 +89,23 @@ class BackupRepository @Inject constructor(
      * @throws NewerBackupException if the backup needs a newer version of the app
      * @throws org.bouncycastle.crypto.io.InvalidCipherTextIOException if the password is wrong
      */
-    suspend fun restore(uri: Uri, password: String): Int = withContext(dispatcher) {
+    // opening a document from outside closes the settings, which would otherwise stop halfway
+    suspend fun restore(uri: Uri, password: String): Int = withContext(dispatcher + NonCancellable) {
         // it would delete the files restored meanwhile
         documentRepository.deleteOrphanedFiles()
         // the content can only be trusted once it was decrypted completely
         val decrypted = File.createTempFile("restore", ".zip", context.cacheDir)
         try {
             val input = context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
-            BackupCipher.decrypt(input.buffered(), password).use { content ->
-                decrypted.outputStream().use { content.copyTo(it) }
+            input.use {
+                BackupCipher.decrypt(it.buffered(), password).use { content ->
+                    decrypted.outputStream().use { file -> content.copyTo(file) }
+                }
             }
             ZipFile(decrypted).use { restore(it) }
         } finally {
             decrypted.delete()
         }
-    }
-
-    /** Deletes a file that was created for a backup that couldn't be written. */
-    suspend fun discard(uri: Uri): Unit = withContext(dispatcher) {
-        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
 
     private suspend fun restore(zip: ZipFile): Int {
@@ -123,6 +126,9 @@ class BackupRepository @Inject constructor(
         val otherIds = certificateDao.ids() - documents.map { it.getString("id") }.toSet()
         documents.forEach { json ->
             if (restore(zip, json, position, tagIds, otherIds)) {
+                // the ones on the home screen were greyed out when the document was deleted
+                val id = json.getString("id")
+                documentRepository.name(id)?.let { context.enableShortcut(id, it) }
                 position++
                 restored++
             }

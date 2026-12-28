@@ -54,7 +54,9 @@ class BarcodeScanStore @Inject constructor(
             dir.mkdirs()
             scan.found.forEachIndexed { position, barcode ->
                 File(dir, "$position.png").outputStream().use {
-                    barcode.bitmap.compress(Bitmap.CompressFormat.PNG, 0, it)
+                    if (!barcode.bitmap.compress(Bitmap.CompressFormat.PNG, 0, it)) {
+                        throw IOException("Couldn't save a barcode of $id")
+                    }
                 }
             }
             // written last and renamed into place, so an interrupted save is never loaded
@@ -75,6 +77,11 @@ class BarcodeScanStore @Inject constructor(
 
     suspend fun delete(ids: List<String>): Unit = withContext(Dispatchers.IO) {
         ids.forEach { File(root, it).deleteRecursively() }
+    }
+
+    /** Deletes the scans of documents that aren't among the [ids]. */
+    suspend fun deleteOrphans(ids: Set<String>): Unit = withContext(Dispatchers.IO) {
+        root.listFiles { dir -> dir.name !in ids }?.forEach(File::deleteRecursively)
     }
 
     // app updates can find barcodes that older versions missed

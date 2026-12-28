@@ -60,7 +60,6 @@ fun DocumentMenu(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val canAddToHomeScreen = remember { context.canAddToHomeScreen() }
     val snackbarHostState = LocalSnackbarHostState.current
     val tileHint = stringResource(R.string.quick_settings_tile_hint)
     val open = { kind: DocumentDialog.Kind -> onDialog(DocumentDialog(kind, document.id)) }
@@ -74,7 +73,7 @@ fun DocumentMenu(
             if (showShare) {
                 action(R.string.share, R.drawable.share_24px, onDismiss) { context.sharePdfs(listOf(document)) }
             }
-            if (canAddToHomeScreen) {
+            if (context.canAddToHomeScreen()) {
                 action(R.string.add_to_home_screen, R.drawable.add_to_home_screen_24, onDismiss) {
                     // the launcher can take a while to answer
                     scope.launch(Dispatchers.IO) { context.addToHomeScreen(document) }
@@ -153,8 +152,8 @@ fun DocumentDialogHost(
         )
         DocumentDialog.Kind.ASSIGN_TAGS -> AssignTagsDialog(
             tags = tags,
-            assignedTagIds = document.tags.map { it.id }.toSet(),
-            onAssignedTagsChange = { editor.setTags(document.id, it) },
+            documents = listOf(document),
+            onConfirm = { added, removed -> editor.updateTags(listOf(document.id), added, removed) },
             onCreateTag = { name, icon -> editor.createTag(name, icon, assignTo = document) },
             onDismiss = onDismiss,
         )

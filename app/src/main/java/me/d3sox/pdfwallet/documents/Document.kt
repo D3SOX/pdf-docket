@@ -1,6 +1,7 @@
 package me.d3sox.pdfwallet.documents
 
 import me.d3sox.pdfwallet.db.Tag
+import java.text.Collator
 
 data class Document(
     /** name of the internally stored PDF file */
@@ -20,3 +21,6 @@ data class Document(
     /** the keys of the barcodes to show, empty for the preferred ones */
     val chosenBarcodes: Set<String> = emptySet(),
 )
+
+/** Compares names in the language's alphabetical order, e.g. with umlauts next to their base letters. */
+internal fun <T> compareByName(name: (T) -> String): Comparator<T> = compareBy(Collator.getInstance(), name)

@@ -82,7 +82,7 @@
     <string name="preference_page_numbers">Αριθμοί σελίδων</string>
     <string name="preference_page_numbers_description">Εμφάνιση των αριθμών σελίδων στις κουκκίδες δίπλα σε έγγραφα με πολλές σελίδες.</string>
     <string name="preference_barcode_generation">Δημιουργία νέου barcode</string>
-    <string name="preference_barcode_generation_description">Όταν είναι απενεργοποιημένο (συνιστάται), η εφαρμογή αφαιρεί το αρχικό barcode, κάτι που είναι καλύτερο για έλεγχο εισιτηρίων. Όταν είναι ενεργοποιημένο, η εφαρμογή δημιουργεί ένα νέο και καθαρό barcode.</string>
+    <string name="preference_barcode_generation_description">Όταν είναι απενεργοποιημένο (συνιστάται), η εφαρμογή περικόπτει το αρχικό barcode, κάτι που είναι καλύτερο για έλεγχο εισιτηρίων. Όταν είναι ενεργοποιημένο, η εφαρμογή δημιουργεί ένα νέο και καθαρό barcode.</string>
     <string name="menu_item_manage_tags">Διαχείριση ετικετών</string>
     <string name="add_tag_dialog_text">Προσθήκη ετικέτας</string>
     <string name="delete_tag_confirmation">Θέλετε πραγματικά να διαγράψετε αυτήν την ετικέτα;</string>
@@ -113,7 +113,6 @@
     <string name="back">Πίσω</string>
     <string name="more_options">Περισσότερες επιλογές</string>
     <string name="close_search">Κλείσιμο αναζήτησης</string>
-    <string name="show_barcode">Εμφάνιση barcode</string>
     <string name="filter_by_tag">Φιλτράρισμα κατά ετικέτα</string>
     <string name="view_barcode">Barcode</string>
     <string name="view_pdf">PDF</string>

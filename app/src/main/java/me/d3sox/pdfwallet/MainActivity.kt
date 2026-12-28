@@ -6,11 +6,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
@@ -26,13 +24,10 @@ import me.d3sox.pdfwallet.documents.removeRecentShortcuts
 import me.d3sox.pdfwallet.settings.AppSettings
 import me.d3sox.pdfwallet.ui.AppRoot
 import me.d3sox.pdfwallet.ui.theme.PdfWalletTheme
+import me.d3sox.pdfwallet.ui.theme.SystemBarColors
 import me.d3sox.pdfwallet.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-
-// same as the androidx.activity defaults
-private val LIGHT_NAVIGATION_BAR_SCRIM = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
-private val DARK_NAVIGATION_BAR_SCRIM = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -62,21 +57,7 @@ class MainActivity : FragmentActivity() {
             val uiState = state ?: return@setContent
             val darkTheme = uiState.settings.themeMode.isDark()
 
-            DisposableEffect(darkTheme) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        lightScrim = android.graphics.Color.TRANSPARENT,
-                        darkScrim = android.graphics.Color.TRANSPARENT,
-                    ) { darkTheme },
-                    // the scrim keeps the navigation bar icons readable before Android 8,
-                    // which can't draw dark navigation bar icons
-                    navigationBarStyle = SystemBarStyle.auto(
-                        lightScrim = LIGHT_NAVIGATION_BAR_SCRIM,
-                        darkScrim = DARK_NAVIGATION_BAR_SCRIM,
-                    ) { darkTheme },
-                )
-                onDispose {}
-            }
+            SystemBarColors(darkTheme)
             LaunchedEffect(uiState.settings) {
                 applyWindowSettings(uiState.settings)
             }

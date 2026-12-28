@@ -109,7 +109,6 @@
     <string name="back">뒤로</string>
     <string name="more_options">더보기</string>
     <string name="close_search">검색 닫기</string>
-    <string name="show_barcode">바코드 표시</string>
     <string name="filter_by_tag">태그로 필터링</string>
     <string name="view_barcode">바코드</string>
     <string name="view_pdf">PDF</string>

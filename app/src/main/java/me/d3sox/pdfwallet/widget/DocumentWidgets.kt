@@ -18,12 +18,14 @@ import androidx.core.graphics.scale
 import me.d3sox.pdfwallet.MainActivity
 import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
+import me.d3sox.pdfwallet.di.ApplicationScope
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.documents.openDocumentIntent
 import me.d3sox.pdfwallet.render.DocumentRenderer
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -47,7 +49,8 @@ private const val PREVIEW_WIDTH_PX = 384
 // barcodes stay a bit larger, so their bars and modules stay sharp enough to be scanned
 private const val BARCODE_SIZE_PX = 768
 
-// shared by all widgets of an update, which has to finish before the broadcast's deadline
+// shared by all widgets of an update, which has to finish before the broadcast's deadline.
+// Waiting for another update isn't counted
 private val BARCODE_SEARCH_BUDGET = 5.seconds
 
 // a line of the name with the padding around it
@@ -64,6 +67,7 @@ class DocumentWidgets @Inject constructor(
     private val documentRepository: DocumentRepository,
     private val renderer: DocumentRenderer,
     private val settingsRepository: SettingsRepository,
+    @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val manager = AppWidgetManager.getInstance(context)
     private val component = ComponentName(context, DocumentWidgetProvider::class.java)
@@ -74,12 +78,13 @@ class DocumentWidgets @Inject constructor(
 
     fun isDocumentWidget(widgetId: Int): Boolean = manager.getAppWidgetInfo(widgetId)?.provider == component
 
+    /** Returns once the document is saved, as searching it for the widget's barcode can take a while */
     suspend fun setDocument(widgetId: Int, documentId: String) {
         withContext(dispatcher) {
             // written right away, the process may stop once the widget is added
             documentIds.edit(commit = true) { putString(widgetId.toString(), documentId) }
         }
-        update(intArrayOf(widgetId))
+        scope.launch { update(intArrayOf(widgetId)) }
     }
 
     fun remove(widgetIds: IntArray) = documentIds.edit {

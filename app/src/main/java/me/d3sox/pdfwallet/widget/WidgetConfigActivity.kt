@@ -3,6 +3,7 @@ package me.d3sox.pdfwallet.widget
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -10,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +56,7 @@ import me.d3sox.pdfwallet.lock.LockScreen
 import me.d3sox.pdfwallet.render.DocumentRenderer
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import me.d3sox.pdfwallet.ui.theme.PdfWalletTheme
+import me.d3sox.pdfwallet.ui.theme.SystemBarColors
 import me.d3sox.pdfwallet.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.map
@@ -86,6 +87,9 @@ class WidgetConfigActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(true)
+        }
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         // the launcher doesn't add the widget unless a document is picked
@@ -115,7 +119,9 @@ class WidgetConfigActivity : FragmentActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
             }
-            PdfWalletTheme(darkTheme = appSettings.themeMode.isDark(), dynamicColor = appSettings.dynamicColor) {
+            val darkTheme = appSettings.themeMode.isDark()
+            SystemBarColors(darkTheme)
+            PdfWalletTheme(darkTheme = darkTheme, dynamicColor = appSettings.dynamicColor) {
                 if (isAppLocked && !unlocked) {
                     LockScreen(
                         onAuthenticated = { unlocked = true },
@@ -181,8 +187,7 @@ private fun DocumentPicker(
                 )
             }
             else -> LazyColumn(
-                contentPadding = PaddingValues(bottom = 8.dp),
-                modifier = Modifier.padding(innerPadding),
+                contentPadding = innerPadding,
             ) {
                 items(documents, key = { it.id }) { document ->
                     ListItem(

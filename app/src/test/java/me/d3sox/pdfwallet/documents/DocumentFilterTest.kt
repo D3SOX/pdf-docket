@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import me.d3sox.pdfwallet.db.Certificate
 import me.d3sox.pdfwallet.db.CertificateDao
 import me.d3sox.pdfwallet.db.TagDao
+import me.d3sox.pdfwallet.settings.AppSettings
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import me.d3sox.pdfwallet.settings.SortOrder
 import me.d3sox.pdfwallet.settings.TagFilterMode
@@ -52,9 +53,10 @@ class DocumentFilterTest {
         certificateDao.insert(Certificate(id = "3.pdf", name = "gamma", importedAt = 3))
         ticketTagId = tagDao.insert(Tag(name = "Ticket"))
         concertTagId = tagDao.insert(Tag(name = "Concert"))
-        tagDao.setTags("1.pdf", setOf(ticketTagId, concertTagId))
-        tagDao.setTags("2.pdf", setOf(ticketTagId))
-        filter.clear()
+        tagDao.updateTags(listOf("1.pdf"), setOf(ticketTagId, concertTagId), emptySet())
+        tagDao.updateTags(listOf("2.pdf"), setOf(ticketTagId), emptySet())
+        // the settings outlive each test
+        settingsRepository.update { AppSettings() }
     }
 
     private suspend fun visibleNames() = filter.documentList.first().visible.map { it.name }

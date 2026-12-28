@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,12 +45,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import me.d3sox.pdfwallet.R
+import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.ui.components.ExpressiveMenu
 import me.d3sox.pdfwallet.ui.components.selectable
 
@@ -286,4 +289,24 @@ internal fun RenderError(@StringRes message: Int) {
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(24.dp),
     )
+}
+
+/** The name of the document above its [position] among the [count] documents to swipe through and its note. */
+@Composable
+internal fun DocumentTitle(document: Document, position: Int, count: Int) {
+    Column {
+        Text(document.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val positionText = if (count > 1) stringResource(R.string.document_position, position, count) else null
+        // the note is shown in full where it's edited
+        val subtitle = listOfNotNull(positionText, document.note.substringBefore('\n').ifEmpty { null })
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

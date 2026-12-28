@@ -1,6 +1,7 @@
 package me.d3sox.pdfwallet.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateDp
@@ -45,15 +46,15 @@ private const val PARALLAX = 4
  * The new screen slides in from the end over the previous one, which moves a bit towards the start.
  */
 fun <T : Any> AnimatedContentTransitionScope<Scene<T>>.forwardTransition(): ContentTransform =
-    slideInHorizontally(tween(DURATION_MS)) { it } togetherWith
-        slideOutHorizontally(tween(DURATION_MS)) { -it / PARALLAX }
+    slideIntoContainer(SlideDirection.Start, tween(DURATION_MS)) togetherWith
+        slideOutOfContainer(SlideDirection.Start, tween(DURATION_MS)) { it / PARALLAX }
 
 /**
  * The reverse of [forwardTransition], with the previous screen below the leaving one.
  */
 fun <T : Any> AnimatedContentTransitionScope<Scene<T>>.backTransition(): ContentTransform =
-    (slideInHorizontally(tween(DURATION_MS)) { -it / PARALLAX } togetherWith
-        slideOutHorizontally(tween(DURATION_MS)) { it })
+    (slideIntoContainer(SlideDirection.End, tween(DURATION_MS)) { it / PARALLAX } togetherWith
+        slideOutOfContainer(SlideDirection.End, tween(DURATION_MS)))
         .apply { targetContentZIndex = -1f }
 
 /**

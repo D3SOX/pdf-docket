@@ -24,10 +24,9 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # also after a failed release run, the release may exist while Google Play rejected it
     runs-on: ubuntu-latest
-    outputs:
-      has_release: ${{ steps.release.outputs.found }}
+    timeout-minutes: 15
     steps:
     - name: Checkout repo
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,24 +47,19 @@ jobs:
         cache-dependency-path: fdroid/requirements.txt
 
     - name: Download the APK of the latest release
-      id: release
       env:
         GH_TOKEN: ${{ github.token }}
-      run: |
-        if gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --output pdf-docket.apk; then
-          echo "found=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "found=false" >> "$GITHUB_OUTPUT"
-          echo "::notice::No release yet, the website is published with the first release."
-        fi
+      run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --output pdf-docket.apk
+
+    - name: Install fdroidserver
+      # before the step with the signing key
+      run: pip install --require-hashes -r fdroid/requirements.txt
 
     - name: Build website and F-Droid repository
-      if: steps.release.outputs.found == 'true'
       env:
         RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
         RELEASE_KEYSTORE_PROPERTIES: ${{ secrets.RELEASE_KEYSTORE_PROPERTIES }}
       run: |
-        pip install -r fdroid/requirements.txt
         mkdir credentials
         echo "$RELEASE_KEYSTORE" | base64 -d > credentials/keystore.jks
         store_pass=$(echo "$RELEASE_KEYSTORE_PROPERTIES" | sed -n 's/^STORE_PASSWORD=//p')
@@ -80,15 +74,14 @@ jobs:
       run: rm -rf credentials
 
     - name: Upload website
-      if: steps.release.outputs.found == 'true'
       uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
       with:
         path: fdroid/site
 
   deploy:
     needs: build
-    if: needs.build.outputs.has_release == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write

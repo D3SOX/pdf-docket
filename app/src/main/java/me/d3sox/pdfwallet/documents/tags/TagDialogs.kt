@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
@@ -52,10 +54,11 @@ import me.d3sox.pdfwallet.db.Tag
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.ui.components.ConfirmDialog
 import me.d3sox.pdfwallet.ui.components.segmentedColorsWithoutSelection
+import me.d3sox.pdfwallet.ui.components.whileTyping
 import me.d3sox.pdfwallet.ui.components.withoutSelection
 
 @Composable
-fun BulkTagsDialog(
+fun AssignTagsDialog(
     tags: List<Tag>,
     documents: List<Document>,
     onConfirm: (Set<Long>, Set<Long>) -> Unit,
@@ -106,52 +109,6 @@ fun BulkTagsDialog(
                 AddTagButton { showCreateDialog = true }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
-        },
-    )
-    if (showCreateDialog) {
-        TagEditorDialog(
-            title = stringResource(R.string.add_tag_dialog_text),
-            takenNames = tags.map { it.name },
-            onConfirm = onCreateTag,
-            onDismiss = { showCreateDialog = false },
-        )
-    }
-}
-
-@Composable
-fun AssignTagsDialog(
-    tags: List<Tag>,
-    assignedTagIds: Set<Long>,
-    onAssignedTagsChange: (Set<Long>) -> Unit,
-    onCreateTag: (String, TagIcon?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_assign_tags_title)) },
-        text = {
-            TagList(tags) { tag, shapes ->
-                val isAssigned = tag.id in assignedTagIds
-                ListItem(
-                    checked = isAssigned,
-                    onCheckedChange = {
-                        onAssignedTagsChange(if (it) assignedTagIds + tag.id else assignedTagIds - tag.id)
-                    },
-                    shapes = shapes,
-                    colors = segmentedColorsWithoutSelection(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    leadingContent = { Checkbox(checked = isAssigned, onCheckedChange = null) },
-                ) {
-                    TagLabel(tag)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = {
-            AddTagButton { showCreateDialog = true }
         },
     )
     if (showCreateDialog) {
@@ -313,10 +270,13 @@ private fun TagEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = whileTyping { name = it },
                     label = { Text(stringResource(R.string.dialog_tag_name_hint)) },
                     isError = isTaken,
                     supportingText = if (isTaken) {

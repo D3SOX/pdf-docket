@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -112,8 +111,12 @@ interface CertificateDao {
     @Query("SELECT * FROM document_positions WHERE certificateId = :id")
     suspend fun position(id: String): DocumentPosition?
 
-    @Upsert
-    suspend fun savePosition(position: DocumentPosition)
+    /** Does nothing if the document was just deleted */
+    @Query(
+        "INSERT OR REPLACE INTO document_positions (certificateId, barcode, page) " +
+            "SELECT id, :barcode, :page FROM certificates WHERE id = :id"
+    )
+    suspend fun savePosition(id: String, barcode: Int, page: Int)
 }
 
 private const val MANUAL_ORDER = "position ASC, importedAt DESC"

@@ -20,6 +20,6 @@ class DocumentPositions @Inject constructor(
     suspend fun get(id: String): DocumentPosition? = certificateDao.position(id)
 
     fun save(id: String, barcode: Int, page: Int) = scope.launch {
-        certificateDao.savePosition(DocumentPosition(id, barcode, page))
+        certificateDao.savePosition(id, barcode, page)
     }
 }

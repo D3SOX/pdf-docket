@@ -26,10 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +53,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.panpf.zoomimage.ZoomImage
@@ -105,21 +102,27 @@ fun DocumentDetailsScreen(
     FullBrightness(settings.fullBrightness)
 
     val list by vm.documentList.collectAsStateWithLifecycle()
-    val documents = list?.visible ?: return
+    // saved instead of the pager's position, which can belong to another document once the filters are gone
+    var shownId by rememberSaveable { mutableStateOf(vm.initialDocumentId) }
+    val documents = list?.around(shownId, requestedDocumentId) ?: return
     if (documents.isEmpty()) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
 
-    val initialPage = remember { documents.indexOfFirst { it.id == vm.initialDocumentId }.coerceAtLeast(0) }
     // the pager reads the page count before the page keys are updated, so both read the same list
     val pagerDocuments by rememberUpdatedState(documents)
-    val pagerState = rememberPagerState(initialPage = initialPage) { pagerDocuments.size }
-    val current = documents[pagerState.currentPage.coerceIn(documents.indices)]
-    val shown = documents[pagerState.settledPage.coerceIn(documents.indices)]
-    val shownDocument by rememberUpdatedState(shown)
-    LaunchedEffect(pagerState) {
-        snapshotFlow { shownDocument.id }.collect(onShownDocumentChange)
+    val pagerState = remember {
+        PagerState(documents.indexOfFirst { it.id == shownId }.coerceAtLeast(0)) { pagerDocuments.size }
+    }
+    // the pager only gets to it after this composition
+    val requested = documents.firstOrNull { it.id == requestedDocumentId }
+    val documentAt = { page: Int -> requested ?: documents[page.coerceIn(documents.indices)] }
+    val current = documentAt(pagerState.currentPage)
+    val shown = documentAt(pagerState.settledPage)
+    LaunchedEffect(shown.id) {
+        shownId = shown.id
+        onShownDocumentChange(shown.id)
     }
     // the list can show a new document before the details get it
     LaunchedEffect(requestedDocumentId, documents) {
@@ -149,7 +152,8 @@ fun DocumentDetailsScreen(
     // documents without barcodes only show the PDF
     val barcodeViewMode = viewMode.takeIf { scanned[current.id]?.hasBarcodes == true }
     val onViewModeSelect: (ViewMode) -> Unit = { mode ->
-        showPdf = mode == ViewMode.PDF
+        // the split screen only follows once it's saved, until then the current view stays
+        if (mode != ViewMode.BOTH) showPdf = mode == ViewMode.PDF
         vm.onSplitScreenChange(mode == ViewMode.BOTH)
     }
     val onRotateScreen = rememberScreenRotation()
@@ -157,27 +161,7 @@ fun DocumentDetailsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(current.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val position = if (documents.size > 1) {
-                            stringResource(R.string.document_position, pagerState.currentPage + 1, documents.size)
-                        } else {
-                            null
-                        }
-                        // the note is shown in full where it's edited
-                        val subtitle = listOfNotNull(position, current.note.substringBefore('\n').ifEmpty { null })
-                        if (subtitle.isNotEmpty()) {
-                            Text(
-                                text = subtitle.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                },
+                title = { DocumentTitle(current, position = pagerState.currentPage + 1, count = documents.size) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -420,9 +404,12 @@ private fun DocumentPages(
     val pdfPager = rememberPagerState(initialPage = start.page.coerceIn(0, maxOf(0, scan().pageCount - 1))) {
         scan().pageCount
     }
+    // only once, the pagers keep their own positions when the screen rotates
+    var aligned by rememberSaveable { mutableStateOf(start.restored) }
     if (settings.syncPages) {
-        SyncPagers(barcodePager, pdfPager, alignAtStart = !start.restored) { scan().barcodes.map { it.pageIndex } }
+        SyncPagers(barcodePager, pdfPager, alignAtStart = !aligned) { scan().barcodes.map { it.pageIndex } }
     }
+    LaunchedEffect(Unit) { aligned = true }
     LaunchedEffect(barcodePager, pdfPager) {
         snapshotFlow { barcodePager.settledPage to pdfPager.settledPage }
             // a restored position is already saved, otherwise the start is the latest position

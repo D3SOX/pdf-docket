@@ -16,6 +16,7 @@ import de.markusfisch.android.zxingcpp.ZxingCpp
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -100,7 +101,8 @@ class BarcodeDetectionTest {
 
     @Test
     fun preferredFormat_winsOverOthersOnThePage() = runTest {
-        barcodeCount("prefer_aztec.pdf") shouldBe 1
+        renderer.scanBarcodes(document("prefer_aztec.pdf"), BarcodeSearchMode.EXTENDED, generateNewBarcode = false)
+            .last().barcodes.single().key shouldContain "-Aztec"
     }
 
     @Test
@@ -139,6 +141,17 @@ class BarcodeDetectionTest {
     fun newBarcode_isGeneratedWhenEnabled() = runTest {
         renderer.scanBarcodes(document("qr.pdf"), BarcodeSearchMode.REGULAR, generateNewBarcode = true)
             .last().barcodes.size shouldBe 1
+    }
+
+    @Test
+    fun newBarcode_fallsBackToTheOriginalIfItCantBeGenerated() = runTest {
+        // read as a PZN, whose text can't be encoded again
+        val page = createBitmap(800, 400).apply { eraseColor(Color.WHITE) }
+        Canvas(page).drawBitmap(
+            ZxingCpp.encodeAsBitmap("-12345626", ZxingCpp.BarcodeFormat.Code39, 600, 150), 100f, 100f, null,
+        )
+
+        barcodeRenderer.getBarcodes(page, tryExtraHard = false, generateNewBarcode = true).barcodes.size shouldBe 1
     }
 
     @Test
