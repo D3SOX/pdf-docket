@@ -33,11 +33,12 @@ to release. Google Play rejects a version code that it already received.
   b. gh secret set PLAY_SERVICE_ACCOUNT_JSON -R D3SOX/pdf-docket < key.json
      Keep the key file outside the repository and delete local copies.
   c. Check access without uploading:
-     gh workflow run publish-play-store.yml -R D3SOX/pdf-docket -f tag=<tag> -f verify_only=true
+     gh workflow run publish-play-store.yml -R D3SOX/pdf-docket --ref <tag> -f tag=<tag> \
+       -f verify_only=true
   d. gh variable set PLAY_PUBLISHING -R D3SOX/pdf-docket --body true
 
 Retry the upload of a published release:
-  gh workflow run publish-play-store.yml -R D3SOX/pdf-docket -f tag=<tag>
+  gh workflow run publish-play-store.yml -R D3SOX/pdf-docket --ref <tag> -f tag=<tag>
 
 Upload the store listing texts and graphics after changing them:
   gh workflow run play-listing.yml -R D3SOX/pdf-docket
