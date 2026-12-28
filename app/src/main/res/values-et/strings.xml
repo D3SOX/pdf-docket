@@ -96,6 +96,7 @@
     <string name="sort">Sordi</string>
     <string name="sort_import_date_desc">Importimise kuupäev (uuemad enne)</string>
     <string name="sort_import_date_asc">Importimise kuupäev (vanemad enne)</string>
+    <string name="sort_upcoming_date">Eelseisev kuupäev (varasemad enne)</string>
     <string name="sort_name_asc">Dokumendi nimi (A–Z)</string>
     <string name="sort_name_desc">Dokumendi nimi (Z–A)</string>
     <string name="sort_size_desc">Faili suurus (suuremad enne)</string>

@@ -98,6 +98,7 @@
     <string name="sort">Trier</string>
     <string name="sort_import_date_desc">Date d\'importation (plus récents d\'abord)</string>
     <string name="sort_import_date_asc">Date d\'importation (plus anciens d\'abord)</string>
+    <string name="sort_upcoming_date">Date à venir (plus proches d\'abord)</string>
     <string name="sort_name_asc">Nom du document (A–Z)</string>
     <string name="sort_name_desc">Nom du document (Z–A)</string>
     <string name="sort_size_desc">Taille du fichier (plus grands d\'abord)</string>

@@ -96,6 +96,7 @@
     <string name="sort">Sortieren</string>
     <string name="sort_import_date_desc">Importdatum (neueste zuerst)</string>
     <string name="sort_import_date_asc">Importdatum (älteste zuerst)</string>
+    <string name="sort_upcoming_date">Anstehendes Datum (nächstes zuerst)</string>
     <string name="sort_name_asc">Dokumentenname (A–Z)</string>
     <string name="sort_name_desc">Dokumentenname (Z–A)</string>
     <string name="sort_size_desc">Dateigröße (größte zuerst)</string>

@@ -107,6 +107,7 @@
     <string name="sort">فرز</string>
     <string name="sort_import_date_desc">تاريخ الاستيراد (الأحدث أولاً)</string>
     <string name="sort_import_date_asc">تاريخ الاستيراد (الأقدم أولاً)</string>
+    <string name="sort_upcoming_date">التاريخ القادم (الأقرب أولاً)</string>
     <string name="sort_name_asc">اسم المستند (أ–ي)</string>
     <string name="sort_name_desc">اسم المستند (ي–أ)</string>
     <string name="sort_size_desc">حجم الملف (الأكبر أولاً)</string>

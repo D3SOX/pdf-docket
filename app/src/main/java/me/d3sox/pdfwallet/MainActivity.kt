@@ -52,9 +52,9 @@ class MainActivity : FragmentActivity() {
             handleIntent(intent)
         }
 
-        // restarted when the app is shown again, the device may have slept through an archive date
+        // restarted when the app is shown again, the device may have slept through a date
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { vm.archiveWhenDue() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { vm.handlePassedDates() }
         }
 
         setContent {

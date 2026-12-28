@@ -98,12 +98,13 @@ interface CertificateDao {
     @Query("UPDATE certificates SET reminderDate = :date, reminderTime = :time WHERE id = :id")
     suspend fun setReminder(id: String, date: Long?, time: Int?)
 
-    /** Only if the reminder is still on [date] at [time], not if it was changed meanwhile */
-    @Query(
-        "UPDATE certificates SET reminderDate = NULL, reminderTime = NULL " +
-            "WHERE id = :id AND reminderDate = :date AND reminderTime IS :time"
-    )
-    suspend fun removeReminder(id: String, date: Long, time: Int?)
+    /** The earliest day of a reminder, in epoch days, or null if there is none */
+    @Query("SELECT MIN(reminderDate) FROM certificates")
+    fun firstReminderDate(): Flow<Long?>
+
+    /** [date] in epoch days */
+    @Query("UPDATE certificates SET reminderDate = NULL, reminderTime = NULL WHERE reminderDate < :date")
+    suspend fun removeRemindersBefore(date: Long)
 
     @Query("DELETE FROM certificates WHERE id IN (:ids)")
     suspend fun delete(ids: List<String>)

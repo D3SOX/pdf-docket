@@ -23,6 +23,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoField.MINUTE_OF_DAY
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -150,9 +151,18 @@ class DocumentRepository @Inject constructor(
     suspend fun setReminder(id: String, reminder: Reminder?) =
         certificateDao.setReminder(id, reminder?.date?.toEpochDay(), reminder?.time?.get(MINUTE_OF_DAY))
 
-    /** Only if the document still has this [reminder], not if it was changed meanwhile */
-    suspend fun removeReminder(id: String, reminder: Reminder) =
-        certificateDao.removeReminder(id, reminder.date.toEpochDay(), reminder.time?.get(MINUTE_OF_DAY))
+    /**
+     * Removes the reminders whose day is over, and then each one when its day ends, until cancelled.
+     * Until then, documents show their reminder and are sorted by it, e.g. on the day of an event.
+     */
+    suspend fun removePassedReminders() = certificateDao.firstReminderDate().collectLatest { epochDay ->
+        val date = LocalDate.ofEpochDay(epochDay ?: return@collectLatest)
+        // delay follows the uptime, and the time zone can change meanwhile
+        while (LocalDate.now() <= date) {
+            delay(date.plusDays(1).startMillis(ZoneId.systemDefault()) - System.currentTimeMillis())
+        }
+        certificateDao.removeRemindersBefore(LocalDate.now().toEpochDay())
+    }
 
     /**
      * Archives the documents whose archive date has passed, and then each one when its date is reached,
