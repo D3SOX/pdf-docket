@@ -2,7 +2,7 @@ package me.d3sox.pdfwallet.render
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.core.graphics.scale
+import android.util.LruCache
 import me.d3sox.pdfwallet.barcode.BarcodeRenderer
 import me.d3sox.pdfwallet.pdfrenderer.PdfRenderer
 import me.d3sox.pdfwallet.pdfrenderer.PdfRendererBuilder
@@ -23,10 +23,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val THUMBNAIL_WIDTH_PX = 512
-
-private fun thumbnailKey(id: String) = "thumb-$id"
-
-private fun pageKey(id: String, pageIndex: Int) = "page-$id-$pageIndex"
 
 /**
  * [key] identifies the barcode within its document, [preferred] is true for the barcodes of the preferred format
@@ -69,7 +65,8 @@ class DocumentRenderer @Inject constructor(
 ) {
     // Android's PdfRenderer isn't meant to be used concurrently
     private val renderDispatcher = Dispatchers.IO.limitedParallelism(1)
-    private val cache = BitmapCache.memoryCache
+    private val pages = BitmapCache.pages
+    private val thumbnails = BitmapCache.thumbnails
     private val scans = BitmapCache.scans
     private val scanMutex = Mutex()
     // never full, so no saved scan is missed while the widgets are being updated
@@ -85,18 +82,18 @@ class DocumentRenderer @Inject constructor(
     private val maxPageWidth: Int
         get() = context.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
 
-    suspend fun thumbnail(id: String): Bitmap? = cached(thumbnailKey(id)) {
+    suspend fun thumbnail(id: String): Bitmap? = thumbnails.cached(id) {
         withRenderer(id) { renderer ->
             renderer.renderPage(pageIndex = 0, highResolution = false, maxWidth = THUMBNAIL_WIDTH_PX)
         }
     }
 
     /** The thumbnail if it's already rendered, to show it without waiting a frame for [thumbnail] */
-    fun cachedThumbnail(id: String): Bitmap? = cache.get(thumbnailKey(id))
+    fun cachedThumbnail(id: String): Bitmap? = thumbnails[id]
 
-    suspend fun page(id: String, pageIndex: Int): Bitmap? = cached(pageKey(id, pageIndex)) {
+    suspend fun page(id: String, pageIndex: Int): Bitmap? = pages.cached("$id-$pageIndex") {
         withRenderer(id) { renderer ->
-            renderer.renderPage(pageIndex = pageIndex, highResolution = false, maxWidth = maxPageWidth)
+            renderer.renderPage(pageIndex = pageIndex, highResolution = true, maxWidth = maxPageWidth)
         }
     }
 
@@ -104,7 +101,7 @@ class DocumentRenderer @Inject constructor(
 
     /**
      * Searches every page for a barcode and emits the barcodes found so far after each page, so the first ones
-     * show up before long documents are fully scanned. Pages rendered along the way are cached for the PDF view.
+     * show up before long documents are fully scanned.
      */
     fun scanBarcodes(id: String, mode: BarcodeSearchMode, generateNewBarcode: Boolean): Flow<BarcodeScan> = flow {
         if (mode == BarcodeSearchMode.DISABLED) {
@@ -113,6 +110,11 @@ class DocumentRenderer @Inject constructor(
         }
         val settingsKey = "$mode-$generateNewBarcode"
         val key = "$id-$settingsKey"
+        // without waiting for the scan of another document
+        savedScan(id, mode, generateNewBarcode)?.let {
+            emit(it)
+            return@flow
+        }
         scanMutex.withLock {
             val scan = savedScan(id, mode, generateNewBarcode)
                 ?: withRenderer(id) { renderer ->
@@ -137,10 +139,11 @@ class DocumentRenderer @Inject constructor(
                         barcodes += found.barcodes.map {
                             PageBarcode(pageIndex, it.bitmap, key = "$pageIndex-${it.key}", it.preferred)
                         }
-                        if (cache.get(pageKey(id, pageIndex)) == null) {
-                            cache.put(pageKey(id, pageIndex), page.scaleToWidth(maxPageWidth))
+                        // the last page comes with the complete scan, so collectors that stop at the first barcode,
+                        // like the widgets, don't keep the scan of a single page from being saved
+                        if (pageIndex < pageCount - 1) {
+                            emit(BarcodeScan(pageCount, barcodes.toList(), complete = false))
                         }
-                        emit(BarcodeScan(pageCount, barcodes.toList(), complete = false))
                     }
                     // a page that couldn't be rendered or searched, e.g. for lack of memory, may work next time
                     BarcodeScan(pageCount, barcodes).also {
@@ -162,8 +165,8 @@ class DocumentRenderer @Inject constructor(
         return scans[key] ?: scanStore.load(id, settingsKey)?.also { scans.put(key, it) }
     }
 
-    private suspend fun cached(key: String, render: suspend () -> Bitmap?): Bitmap? =
-        cache.get(key) ?: render()?.also { cache.put(key, it) }
+    private suspend fun LruCache<String, Bitmap>.cached(key: String, render: suspend () -> Bitmap?): Bitmap? =
+        get(key) ?: render()?.also { put(key, it) }
 
     /**
      * Opening a document parses it, so its renderer is shared while it's in use and stays open afterwards,
@@ -198,14 +201,4 @@ class DocumentRenderer @Inject constructor(
     private class OpenRenderer(val renderer: PdfRenderer) {
         var users = 0
     }
-
-    // Large pages take a while to scale, so this stays off the main thread
-    private suspend fun Bitmap.scaleToWidth(targetWidth: Int): Bitmap =
-        if (width <= targetWidth) {
-            this
-        } else {
-            withContext(Dispatchers.Default) {
-                scale(width = targetWidth, height = (targetWidth.toFloat() / width * height).toInt())
-            }
-        }
 }

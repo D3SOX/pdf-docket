@@ -13,6 +13,9 @@ interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE ASC")
     fun getAll(): Flow<List<Tag>>
 
+    @Query("SELECT id FROM tags WHERE name IN (:names)")
+    suspend fun ids(names: List<String>): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(tag: Tag): Long
 
@@ -25,15 +28,6 @@ interface TagDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCrossRefs(crossRefs: List<CertificateTagCrossRef>)
-
-    @Query("DELETE FROM CertificateTagCrossRef WHERE certificateId = :certificateId")
-    suspend fun deleteCrossRefsForCertificate(certificateId: String)
-
-    @Transaction
-    suspend fun setTags(certificateId: String, tagIds: Collection<Long>) {
-        deleteCrossRefsForCertificate(certificateId)
-        insertCrossRefs(tagIds.map { CertificateTagCrossRef(certificateId, it) })
-    }
 
     @Query("DELETE FROM CertificateTagCrossRef WHERE certificateId IN (:certificateIds) AND tagId IN (:tagIds)")
     suspend fun deleteTags(certificateIds: List<String>, tagIds: Set<Long>)

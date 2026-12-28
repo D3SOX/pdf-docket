@@ -49,14 +49,14 @@ class MenuScope {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: MenuScope.() -> Unit) {
-    val groups = MenuScope().apply(content).groups.filter { it.isNotEmpty() }
-    val count = groups.sumOf { it.size }
     // unlike DropdownMenu, the popup doesn't scroll by itself, e.g. in landscape
     DropdownMenuPopup(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = Modifier.verticalScroll(rememberScrollState()),
     ) {
+        val groups = MenuScope().apply(content).groups.filter { it.isNotEmpty() }
+        val count = groups.sumOf { it.size }
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
             var index = 0
             groups.forEachIndexed { groupIndex, items ->

@@ -5,15 +5,20 @@ import android.net.Uri
 import me.d3sox.pdfwallet.logger.Logger
 import me.d3sox.pdfwallet.pdfdecryptor.PdfDecryptor
 import me.d3sox.pdfwallet.pdfrenderer.PdfRendererBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import java.util.UUID
 import javax.inject.Inject
 
 public interface PdfImporter {
-    public suspend fun preparePendingFile(uri: Uri): PdfImportResult
-    public fun deletePendingFile()
-    public suspend fun importPendingFile(password: String?): PdfImportResult
+    /** Copies the file into the app, returns null if that fails. */
+    public suspend fun preparePendingFile(uri: Uri): PendingCertificate?
+
+    /** Deletes the copy of a file that isn't imported after all. */
+    public fun deletePendingFile(pendingFile: PendingCertificate)
+
+    public suspend fun importPendingFile(pendingFile: PendingCertificate, password: String?): PdfImportResult
+
     /** Deletes the file a document was imported from, returns whether it worked. */
     public suspend fun deleteSourceFile(uri: Uri): Boolean
 }
@@ -25,39 +30,27 @@ internal class PdfImporterImpl @Inject constructor(
     private val logger: Logger,
 ) : PdfImporter {
 
-    private val _pendingFile: MutableStateFlow<PendingCertificate?> = MutableStateFlow(
-        null
-    )
-    private val pendingFile: StateFlow<PendingCertificate?> = _pendingFile
-
     @Suppress("TooGenericExceptionCaught")
-    override suspend fun preparePendingFile(uri: Uri): PdfImportResult {
-        deletePendingFile()
+    override suspend fun preparePendingFile(uri: Uri): PendingCertificate? {
+        val fileName = "${UUID.randomUUID()}.pdf"
         return try {
-            _pendingFile.value = fileRepo.copyToApp(uri)
-            logger.logDebug(pendingFile.value)
-            PdfImportResult.Success(pendingFile.value!!)
+            fileRepo.copyToApp(uri, fileName).also { logger.logDebug(it) }
+        } catch (e: CancellationException) {
+            // the app was left while copying
+            fileRepo.deleteFile(fileName)
+            throw e
         } catch (e: Exception) {
+            // e.g. a cloud provider aborted the download or the disk is full
+            fileRepo.deleteFile(fileName)
             logger.logError(e.toString())
-            PdfImportResult.ParsingError
+            null
         }
     }
 
-    override fun deletePendingFile() {
-        pendingFile.value?.let {
-            _pendingFile.value = null
-            fileRepo.deleteFile(it.fileName)
-        }
-    }
+    override fun deletePendingFile(pendingFile: PendingCertificate): Unit = fileRepo.deleteFile(pendingFile.fileName)
 
-    override suspend fun importPendingFile(password: String?): PdfImportResult {
-        val pendingFile = pendingFile.value ?: return PdfImportResult.NoFileToImport
-        return if (password == null) {
-            open(pendingFile)
-        } else {
-            importPasswordProtectedPdf(pendingFile, password)
-        }
-    }
+    override suspend fun importPendingFile(pendingFile: PendingCertificate, password: String?): PdfImportResult =
+        if (password == null) open(pendingFile) else importPasswordProtectedPdf(pendingFile, password)
 
     override suspend fun deleteSourceFile(uri: Uri): Boolean = fileRepo.deleteSource(uri)
 
@@ -67,10 +60,7 @@ internal class PdfImporterImpl @Inject constructor(
             val file = fileRepo.getFile(pendingFile.fileName)
             if (!pdfDecryptor.decrypt(password = password, file = file)) return PdfImportResult.PasswordRequired
             // the renderer can't open a document that is still protected
-            open(pendingFile).takeIf { it != PdfImportResult.PasswordRequired } ?: run {
-                deletePendingFile()
-                PdfImportResult.ParsingError
-            }
+            open(pendingFile).takeIf { it != PdfImportResult.PasswordRequired } ?: PdfImportResult.ParsingError
         } catch (e: Exception) {
             // e.g. a full disk, which isn't the password's fault
             failed(e)
@@ -89,8 +79,7 @@ internal class PdfImporterImpl @Inject constructor(
         val renderer = PdfRendererBuilder.create(app, fileName = pendingFile.fileName, renderContext = Dispatchers.IO)
         return try {
             renderer.loadFile()
-            _pendingFile.value = null
-            PdfImportResult.Success(pendingFile)
+            PdfImportResult.Success
         } catch (e: SecurityException) {
             // the renderer's way of saying that the document needs a password
             PdfImportResult.PasswordRequired
@@ -104,15 +93,14 @@ internal class PdfImporterImpl @Inject constructor(
     }
 
     private fun failed(e: Throwable): PdfImportResult {
+        if (e is CancellationException) throw e
         logger.logError(e.toString())
-        deletePendingFile()
         return PdfImportResult.ParsingError
     }
 }
 
 public sealed class PdfImportResult {
-    public data class Success(val pendingCertificate: PendingCertificate) : PdfImportResult()
+    public data object Success : PdfImportResult()
     public data object PasswordRequired : PdfImportResult()
     public data object ParsingError : PdfImportResult()
-    public data object NoFileToImport : PdfImportResult()
 }

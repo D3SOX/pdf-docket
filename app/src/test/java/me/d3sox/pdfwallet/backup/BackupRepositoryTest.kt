@@ -76,7 +76,7 @@ class BackupRepositoryTest {
         documentRepository.file(id).writeText("content of $id")
         documentRepository.add(PendingCertificate(fileName = id, documentName = name))
         val tagIds = documentRepository.tags.first().filter { it.name in tags }.map { it.id }.toSet()
-        documentRepository.setTags(id, tagIds)
+        documentRepository.updateTags(listOf(id), tagIds, emptySet())
     }
 
     private suspend fun deleteEverything() {
@@ -221,9 +221,8 @@ class BackupRepositoryTest {
     fun restore_withScryptParametersNeedingTooMuchMemory_failsAsNotABackup() = runTest {
         backupRepository.export(backupUri, PASSWORD)
         val bytes = backup.readBytes()
-        // log2(N) and r follow the 9 byte magic and the format version, 2 GiB together
+        // log2(N) follows the 9 byte magic and the format version, 1 GiB
         bytes[10] = 20
-        bytes[11] = 16
         backup.writeBytes(bytes)
 
         shouldThrow<NotABackupException> {

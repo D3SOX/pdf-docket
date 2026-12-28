@@ -46,7 +46,7 @@ class DocumentRepository @Inject constructor(
                     importedAt = it.certificate.importedAt,
                     position = it.certificate.position,
                     sizeBytes = file(it.certificate.id).length(),
-                    tags = it.tags.sortedBy { tag -> tag.name.lowercase() },
+                    tags = it.tags.sortedWith(compareByName(Tag::name)),
                     archived = it.certificate.archived,
                     archiveAt = it.certificate.archiveAt,
                     note = it.certificate.note,
@@ -60,7 +60,7 @@ class DocumentRepository @Inject constructor(
         }
         .flowOn(dispatcher)
 
-    val tags: Flow<List<Tag>> = tagDao.getAll()
+    val tags: Flow<List<Tag>> = tagDao.getAll().map { it.sortedWith(compareByName(Tag::name)) }
 
     fun file(id: String): File = File(context.filesDir, id)
 
@@ -81,6 +81,7 @@ class DocumentRepository @Inject constructor(
             context.cacheDir.listFiles { file -> file.name.startsWith("restore") && file.name.endsWith(".zip") }
                 ?.forEach(File::delete)
         }
+        scanStore.deleteOrphans(ids)
         orphansDeleted = true
     }
 
@@ -154,14 +155,15 @@ class DocumentRepository @Inject constructor(
     /**
      * Removes the reminders whose day is over, and then each one when its day ends, until cancelled.
      * Until then, documents show their reminder and are sorted by it, e.g. on the day of an event.
+     * They stay a bit longer, as one late in the evening may only be shown after midnight.
      */
     suspend fun removePassedReminders() = certificateDao.firstReminderDate().collectLatest { epochDay ->
         val date = LocalDate.ofEpochDay(epochDay ?: return@collectLatest)
+        fun remaining() = date.plusDays(1).startMillis(ZoneId.systemDefault()) + REMINDER_TOLERANCE_MILLIS -
+            System.currentTimeMillis()
         // delay follows the uptime, and the time zone can change meanwhile
-        while (LocalDate.now() <= date) {
-            delay(date.plusDays(1).startMillis(ZoneId.systemDefault()) - System.currentTimeMillis())
-        }
-        certificateDao.removeRemindersBefore(LocalDate.now().toEpochDay())
+        while (remaining() > 0) delay(remaining())
+        certificateDao.removeRemindersBefore(epochDay + 1)
     }
 
     /**
@@ -182,8 +184,6 @@ class DocumentRepository @Inject constructor(
         }
         scanStore.delete(ids)
     }
-
-    suspend fun setTags(id: String, tagIds: Set<Long>) = tagDao.setTags(id, tagIds)
 
     suspend fun updateTags(ids: List<String>, addedTagIds: Set<Long>, removedTagIds: Set<Long>) =
         tagDao.updateTags(ids, addedTagIds, removedTagIds)

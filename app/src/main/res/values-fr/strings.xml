@@ -54,8 +54,8 @@
     <string name="delete_filtered">Supprimer actuellement filtré</string>
     <!--suppress MissingQuantity -->
     <plurals name="dialog_delete_filtered_confirmation_text">
-        <item quantity="one">Voulez-vous vraiment supprimer le document %d de l\'application?</item>
-        <item quantity="other">Voulez-vous vraiment supprimer les documents %d de l\'application?</item>
+        <item quantity="one">Voulez-vous vraiment supprimer %d document de l\'application?</item>
+        <item quantity="other">Voulez-vous vraiment supprimer %d documents de l\'application?</item>
     </plurals>
     <string name="preference_barcode">Extraire les codes-barres</string>
     <string name="preference_barcode_disabled">Désactivé</string>
@@ -84,7 +84,7 @@
     <string name="preference_page_numbers">Numéros de page</string>
     <string name="preference_page_numbers_description">Afficher les numéros de page dans les points à côté des documents de plusieurs pages.</string>
     <string name="preference_barcode_generation">Créer un nouveau code-barres</string>
-    <string name="preference_barcode_generation_description">Lorsqu’il est désactivé (recommandé), l’application supprime le code-barres original, ce qui est idéal pour le contrôle des billets. Lorsqu’il est activé, l’application crée un nouveau code-barres net.</string>
+    <string name="preference_barcode_generation_description">Lorsqu’il est désactivé (recommandé), l’application recadre le code-barres d’origine, ce qui est idéal pour le contrôle des billets. Lorsqu’il est activé, l’application crée un nouveau code-barres net.</string>
     <string name="menu_item_manage_tags">Gérer les étiquettes</string>
     <string name="add_tag_dialog_text">Ajouter une étiquette</string>
     <string name="delete_tag_confirmation">Voulez-vous vraiment supprimer cette étiquette ?</string>
@@ -115,7 +115,6 @@
     <string name="back">Retour</string>
     <string name="more_options">Plus d\'options</string>
     <string name="close_search">Fermer la recherche</string>
-    <string name="show_barcode">Afficher le code-barres</string>
     <string name="filter_by_tag">Filtrer par étiquette</string>
     <string name="view_barcode">Code-barres</string>
     <string name="view_pdf">PDF</string>
@@ -240,7 +239,7 @@
     <string name="reminder_text">Aujourd’hui</string>
     <string name="reminder_text_at">Aujourd’hui à %1$s</string>
     <string name="reminder_hidden">Rappel d’un document</string>
-    <string name="remove">Supprimer la date</string>
+    <string name="remove">Supprimer</string>
     <string name="archive_title">Archives</string>
     <string name="archive_empty_title">Aucun document archivé</string>
     <string name="archive_empty_description">Archivez des documents pour les masquer de votre liste sans les supprimer. Vous pouvez aussi choisir une date à laquelle un document sera archivé automatiquement.</string>

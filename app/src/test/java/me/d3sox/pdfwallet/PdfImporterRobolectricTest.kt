@@ -9,7 +9,6 @@ import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
 import me.d3sox.pdfwallet.db.di.DatabaseModule
-import me.d3sox.pdfwallet.pdfimporter.PdfImportResult
 import me.d3sox.pdfwallet.pdfimporter.PdfImporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -59,7 +58,7 @@ class PdfImporterRobolectricTest {
         }
         shadowOf(context.contentResolver).registerInputStream(uri, interrupted)
 
-        importer.preparePendingFile(uri) shouldBe PdfImportResult.ParsingError
+        importer.preparePendingFile(uri) shouldBe null
 
         context.filesDir.listFiles().orEmpty().filter { it.name.endsWith(".pdf") }.shouldBeEmpty()
     }

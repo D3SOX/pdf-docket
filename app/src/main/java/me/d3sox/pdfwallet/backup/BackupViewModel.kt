@@ -64,8 +64,8 @@ class BackupViewModel @Inject constructor(
         uri ?: return
         viewModelScope.launch {
             if (password == null) {
-                // the app was restarted while the file picker was open
-                repository.discard(uri)
+                // the app was restarted while the file picker was open. The file may be an older backup, so it's kept
+                _messages.send(BackupMessage.CreateFailed)
                 return@launch
             }
             _state.value = BackupState.CreatingBackup

@@ -9,9 +9,11 @@ import me.d3sox.pdfwallet.lock.AppLockTimer
 import me.d3sox.pdfwallet.lock.AppLockedRepo
 import me.d3sox.pdfwallet.pdfimporter.PdfImportResult
 import me.d3sox.pdfwallet.pdfimporter.PdfImporter
+import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import me.d3sox.pdfwallet.settings.AppSettings
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -153,6 +155,9 @@ class MainViewModel @Inject constructor(
             /** the app only keeps a copy without the password */
             val decrypted: Boolean
         }
+        /** the file was opened, but isn't a document yet */
+        data class Opened(val decrypted: Boolean) : ImportResult
+
         data class Imported(val id: String, override val decrypted: Boolean) : Stored
         data class Duplicate(val existingId: String, override val decrypted: Boolean) : Stored
         data object Failed : ImportResult
@@ -171,32 +176,39 @@ class MainViewModel @Inject constructor(
         orphansDeleted.join()
         // e.g. a second tap on OK for the previous file
         passwords.tryReceive()
-        val prepared = pdfImporter.preparePendingFile(uri) as? PdfImportResult.Success ?: return ImportResult.Failed
-        val documentName = prepared.pendingCertificate.documentName
+        val pending = pdfImporter.preparePendingFile(uri) ?: return ImportResult.Failed
+        val result = try {
+            openFile(pending)
+        } catch (e: CancellationException) {
+            // the app was left meanwhile
+            pdfImporter.deletePendingFile(pending)
+            throw e
+        }
+        if (result !is ImportResult.Opened) {
+            pdfImporter.deletePendingFile(pending)
+            return result
+        }
+        return documentRepository.add(pending)
+            ?.let { ImportResult.Duplicate(it, result.decrypted) }
+            ?: ImportResult.Imported(pending.fileName, result.decrypted)
+    }
+
+    /** Asks for the password until the file opens. */
+    @Suppress("ReturnCount")
+    private suspend fun openFile(pending: PendingCertificate): ImportResult {
         var password: String? = null
         while (true) {
-            val result = pdfImporter.importPendingFile(password)
+            val result = pdfImporter.importPendingFile(pending, password)
             _passwordPrompt.value = (result as? PdfImportResult.PasswordRequired)
-                ?.let { PasswordPrompt(documentName, isWrongPassword = password != null) }
+                ?.let { PasswordPrompt(pending.documentName, isWrongPassword = password != null) }
             when (result) {
-                is PdfImportResult.Success -> {
-                    val decrypted = password != null
-                    return documentRepository.add(result.pendingCertificate)
-                        ?.let { ImportResult.Duplicate(it, decrypted) }
-                        ?: ImportResult.Imported(result.pendingCertificate.fileName, decrypted)
-                }
+                PdfImportResult.Success -> return ImportResult.Opened(decrypted = password != null)
                 PdfImportResult.ParsingError -> return ImportResult.Failed
-                PdfImportResult.NoFileToImport -> return ImportResult.Skipped
                 PdfImportResult.PasswordRequired -> password = passwords.receive() ?: run {
                     _passwordPrompt.value = null
-                    pdfImporter.deletePendingFile()
                     return ImportResult.Skipped
                 }
             }
         }
-    }
-
-    override fun onCleared() {
-        pdfImporter.deletePendingFile()
     }
 }

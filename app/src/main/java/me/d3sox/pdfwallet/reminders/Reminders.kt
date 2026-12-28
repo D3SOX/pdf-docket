@@ -18,6 +18,7 @@ import me.d3sox.pdfwallet.R
 import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.documents.DocumentRepository
+import me.d3sox.pdfwallet.documents.REMINDER_TOLERANCE_MILLIS
 import me.d3sox.pdfwallet.documents.Reminder
 import me.d3sox.pdfwallet.documents.openDocumentIntent
 import me.d3sox.pdfwallet.settings.SettingsRepository
@@ -111,6 +112,13 @@ class Reminders @Inject constructor(
             }
             .distinctUntilChanged()
             .collect { dates ->
+                val deleted = previous?.keys.orEmpty() - dates.keys
+                // after reminders that are being shown
+                mutex.withLock {
+                    deleted.forEach { id ->
+                        ScheduledReminder.Kind.entries.forEach { notificationManager.cancel(id, it.ordinal) }
+                    }
+                }
                 val changed = previous?.let { changedReminders(it, dates) }
                 previous = dates
                 remindDue(skip = changed.orEmpty())
@@ -263,7 +271,8 @@ internal fun reminderAt(archiveAt: Long, zone: ZoneId): Long = Reminder(
 
 /**
  * The reminders of the documents that aren't archived. An archive reminder is late once the document is archived,
- * and the user's reminder once its day is over or the document is archived.
+ * and the user's reminder once its day is over or the document is archived, but not before its alarm had time
+ * to go off.
  */
 internal fun scheduledReminders(documents: List<Document>, zone: ZoneId): List<ScheduledReminder> = documents
     .filterNot { it.archived }
@@ -275,8 +284,10 @@ internal fun scheduledReminders(documents: List<Document>, zone: ZoneId): List<S
             document.reminder?.let {
                 val nextDay = it.date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
                 // the app archives documents only while it's open
-                val lateAt = minOf(nextDay, document.archiveAt ?: Long.MAX_VALUE)
-                ScheduledReminder(document, ScheduledReminder.Kind.USER, it.at(zone), lateAt)
+                val limit = minOf(nextDay, document.archiveAt ?: Long.MAX_VALUE)
+                val at = it.at(zone)
+                val lateAt = if (at < limit) maxOf(limit, at + REMINDER_TOLERANCE_MILLIS) else limit
+                ScheduledReminder(document, ScheduledReminder.Kind.USER, at, lateAt)
             },
         )
     }

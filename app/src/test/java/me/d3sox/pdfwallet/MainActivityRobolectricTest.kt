@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -26,6 +28,7 @@ import me.d3sox.pdfwallet.documents.DocumentFilter
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import me.d3sox.pdfwallet.quicksettings.DocumentTileService
+import me.d3sox.pdfwallet.settings.AppSettings
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import me.d3sox.pdfwallet.settings.SortOrder
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -64,15 +67,19 @@ class MainActivityRobolectricTest {
     @Inject lateinit var filter: DocumentFilter
     @Inject lateinit var settingsRepository: SettingsRepository
 
-    private fun seedDocuments() = runTest {
+    private fun seedDocuments() = runBlocking {
         hiltRule.inject()
+        // the settings outlive each test
+        settingsRepository.update { AppSettings() }
         listOf("Ticket A", "Ticket B", "Other document").forEach { name ->
             repository.file(name).writeText("PDF placeholder of $name")
             repository.add(PendingCertificate(fileName = name, documentName = name))
         }
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForTicketA()
+    }
+
+    private fun waitForTicketA() = composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun selectTickets() {
@@ -151,7 +158,7 @@ class MainActivityRobolectricTest {
         seedDocuments()
         val travel = repository.createTag("Travel")
         val work = repository.createTag("Work")
-        repository.setTags("Ticket A", setOf(travel))
+        repository.updateTags(listOf("Ticket A"), setOf(travel), emptySet())
         selectTickets()
         selectionAction(R.string.tags)
         composeRule.onNode(hasText("Work") and isToggleable()).performClick()
@@ -265,13 +272,14 @@ class MainActivityRobolectricTest {
         }
         composeRule.runOnUiThread { context.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(context.getString(R.string.archive_title)).assertIsDisplayed()
-        composeRule.onNodeWithText("Ticket A").assertIsDisplayed()
+        // the archived documents load in the background
+        waitForTicketA()
         composeRule.onAllNodes(hasText("Ticket B")).fetchSemanticsNodes().isEmpty() shouldBe true
 
         composeRule.activityRule.scenario.recreate()
 
         composeRule.onNodeWithText(context.getString(R.string.archive_title)).assertIsDisplayed()
-        composeRule.onNodeWithText("Ticket A").assertIsDisplayed()
+        waitForTicketA()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Ticket B").assertIsDisplayed()
     }
@@ -363,7 +371,7 @@ class MainActivityRobolectricTest {
         composeRule.onNodeWithText("Ticket B").performClick()
         waitForPosition(2)
         composeRule.onNode(hasText("Ticket B") and hasAnyAncestor(hasScrollAction())).assertIsSelected()
-        composeRule.onNode(hasText("Ticket A") and hasAnyAncestor(hasScrollAction())).assertIsNotSelected()
+        composeRule.onNode(hasText("Ticket A") and hasAnyAncestor(hasScrollAction())).assert(isSelected().not())
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(context.getString(R.string.choose_document)).assertIsDisplayed()

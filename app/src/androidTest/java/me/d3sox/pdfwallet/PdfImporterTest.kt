@@ -6,10 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.d3sox.pdfwallet.pdfimporter.PdfImportResult
 import me.d3sox.pdfwallet.pdfimporter.PdfImporter
+import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -39,7 +40,6 @@ class PdfImporterTest {
 
     @After
     fun tearDown() {
-        importer.deletePendingFile()
         createdFiles.forEach(File::delete)
     }
 
@@ -53,38 +53,31 @@ class PdfImporterTest {
         instrumentation.context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
     }
 
-    private fun PdfImportResult.importedFile(): File {
-        val pending = shouldBeInstanceOf<PdfImportResult.Success>().pendingCertificate
-        return File(context.filesDir, pending.fileName).also { createdFiles += it }
-    }
+    private suspend fun prepare(uri: Uri): PendingCertificate =
+        importer.preparePendingFile(uri).shouldNotBeNull().also { createdFiles += File(context.filesDir, it.fileName) }
 
     @Test
     fun regularPdf_isImportedWithItsFileName() = runTest {
-        importer.preparePendingFile(asset("demo.pdf"))
+        val pending = prepare(asset("demo.pdf"))
 
-        val result = importer.importPendingFile(password = null)
+        importer.importPendingFile(pending, password = null) shouldBe PdfImportResult.Success
 
-        result.importedFile().exists() shouldBe true
-        (result as PdfImportResult.Success).pendingCertificate.documentName shouldBe "demo"
+        pending.documentName shouldBe "demo"
     }
 
     @Test
     fun protectedPdf_isImportedAfterTheRightPassword() = runTest {
-        importer.preparePendingFile(asset("password.pdf"))
+        val pending = prepare(asset("password.pdf"))
 
-        importer.importPendingFile(password = null) shouldBe PdfImportResult.PasswordRequired
-        importer.importPendingFile(password = "wrong") shouldBe PdfImportResult.PasswordRequired
-        val result = importer.importPendingFile(password = "test")
-
-        result.importedFile().exists() shouldBe true
+        importer.importPendingFile(pending, password = null) shouldBe PdfImportResult.PasswordRequired
+        importer.importPendingFile(pending, password = "wrong") shouldBe PdfImportResult.PasswordRequired
+        importer.importPendingFile(pending, password = "test") shouldBe PdfImportResult.Success
     }
 
     @Test
     fun otherFile_failsToImport() = runTest {
-        importer.preparePendingFile(source("broken.pdf") { it.writeText("not a PDF") })
+        val pending = prepare(source("broken.pdf") { it.writeText("not a PDF") })
 
-        importer.importPendingFile(password = null) shouldBe PdfImportResult.ParsingError
-        // the file was discarded
-        importer.importPendingFile(password = null) shouldBe PdfImportResult.NoFileToImport
+        importer.importPendingFile(pending, password = null) shouldBe PdfImportResult.ParsingError
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.d3sox.pdfwallet.BuildConfig
 import me.d3sox.pdfwallet.R
+import me.d3sox.pdfwallet.ui.LocalSnackbarHostState
 import me.d3sox.pdfwallet.ui.components.IconColor
 import me.d3sox.pdfwallet.ui.components.SettingsGroup
 import me.d3sox.pdfwallet.ui.components.SettingsGroupScope
@@ -50,6 +52,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 ),
             )
         },
+        snackbarHost = { SnackbarHost(LocalSnackbarHostState.current) },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(contentPadding = innerPadding) {

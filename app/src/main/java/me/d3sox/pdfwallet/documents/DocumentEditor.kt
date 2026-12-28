@@ -52,17 +52,11 @@ class DocumentEditor @Inject constructor(
     /** null to remove it */
     fun setReminder(id: String, reminder: Reminder?) = scope.launch { repository.setReminder(id, reminder) }
 
-    fun setTags(id: String, tagIds: Set<Long>) = scope.launch { repository.setTags(id, tagIds) }
-
     fun updateTags(ids: List<String>, addedTagIds: Set<Long>, removedTagIds: Set<Long>) = scope.launch {
         repository.updateTags(ids, addedTagIds, removedTagIds)
     }
 
-    fun createTag(name: String, icon: TagIcon?, assignTo: Document? = null) = scope.launch {
-        val tagId = repository.createTag(name, icon?.name)
-        // only adds the tag, the document's tags may have changed since
-        if (assignTo != null && tagId > 0) repository.updateTags(listOf(assignTo.id), setOf(tagId), emptySet())
-    }
+    fun createTag(name: String, icon: TagIcon?) = scope.launch { repository.createTag(name, icon?.name) }
 
     fun updateTag(tag: Tag, name: String, icon: TagIcon?) = scope.launch {
         repository.updateTag(tag.copy(name = name, icon = icon?.name))

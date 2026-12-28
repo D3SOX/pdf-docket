@@ -8,16 +8,12 @@ import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
-import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 internal interface FileImportRepo {
-    suspend fun copyToApp(uri: Uri): PendingCertificate
+    suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate
     fun deleteFile(fileName: String)
     suspend fun deleteSource(uri: Uri): Boolean
     fun getFile(fileName: String): File
@@ -29,30 +25,17 @@ internal class FileImportRepoImpl @Inject constructor(
     @IoDispatcher private val dispatcher: CoroutineDispatcher
 ) : FileImportRepo {
 
-    override suspend fun copyToApp(uri: Uri): PendingCertificate = withContext(dispatcher) {
-        val fileName = "${UUID.randomUUID()}.pdf"
-        var copied = false
-        try {
-            context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                FileOutputStream(getFile(fileName)).use { outputStream ->
-                    inputStream.copyTo(outputStream)
-                }
+    override suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate = withContext(dispatcher) {
+        context.contentResolver.openInputStream(uri)?.use { inputStream ->
+            FileOutputStream(getFile(fileName)).use { outputStream ->
+                inputStream.copyTo(outputStream)
             }
-            copied = true
-        } finally {
-            // e.g. a cloud provider aborted the download or the disk is full
-            if (!copied) getFile(fileName).delete()
         }
-        return@withContext PendingCertificate(fileName = fileName, documentName = documentNameRepo.getDocumentName(uri))
+        PendingCertificate(fileName = fileName, documentName = documentNameRepo.getDocumentName(uri))
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
     override fun deleteFile(fileName: String) {
-        GlobalScope.launch(dispatcher) {
-            if (getFile(fileName).exists()) {
-                getFile(fileName).delete()
-            }
-        }
+        getFile(fileName).delete()
     }
 
     override suspend fun deleteSource(uri: Uri): Boolean = withContext(dispatcher) {

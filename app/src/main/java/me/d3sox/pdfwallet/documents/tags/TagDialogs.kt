@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +55,11 @@ import me.d3sox.pdfwallet.db.Tag
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.ui.components.ConfirmDialog
 import me.d3sox.pdfwallet.ui.components.segmentedColorsWithoutSelection
+import me.d3sox.pdfwallet.ui.components.whileTyping
 import me.d3sox.pdfwallet.ui.components.withoutSelection
 
 @Composable
-fun BulkTagsDialog(
+fun AssignTagsDialog(
     tags: List<Tag>,
     documents: List<Document>,
     onConfirm: (Set<Long>, Set<Long>) -> Unit,
@@ -63,6 +67,16 @@ fun BulkTagsDialog(
     onDismiss: () -> Unit,
 ) {
     var changes by rememberSaveable { mutableStateOf(emptyMap<Long, Boolean>()) }
+    // the names of tags created here, which get checked once they are in the list.
+    // Not saved, a tag wouldn't be created anymore once the process was stopped
+    var createdNames by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(tags, createdNames) {
+        val created = tags.filter { it.name in createdNames }
+        if (created.isNotEmpty()) {
+            changes = changes + created.associate { it.id to true }
+            createdNames = createdNames - created.map { it.name }.toSet()
+        }
+    }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -95,11 +109,15 @@ fun BulkTagsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val validChanges = changes.filterKeys { id -> tags.any { it.id == id } }
-                onConfirm(validChanges.filterValues { it }.keys, validChanges.filterValues { !it }.keys)
-                onDismiss()
-            }) { Text(stringResource(R.string.save)) }
+            TextButton(
+                onClick = {
+                    val validChanges = changes.filterKeys { id -> tags.any { it.id == id } }
+                    onConfirm(validChanges.filterValues { it }.keys, validChanges.filterValues { !it }.keys)
+                    onDismiss()
+                },
+                // a tag that isn't in the list yet couldn't be assigned
+                enabled = createdNames.isEmpty(),
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
             Row {
@@ -112,53 +130,10 @@ fun BulkTagsDialog(
         TagEditorDialog(
             title = stringResource(R.string.add_tag_dialog_text),
             takenNames = tags.map { it.name },
-            onConfirm = onCreateTag,
-            onDismiss = { showCreateDialog = false },
-        )
-    }
-}
-
-@Composable
-fun AssignTagsDialog(
-    tags: List<Tag>,
-    assignedTagIds: Set<Long>,
-    onAssignedTagsChange: (Set<Long>) -> Unit,
-    onCreateTag: (String, TagIcon?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_assign_tags_title)) },
-        text = {
-            TagList(tags) { tag, shapes ->
-                val isAssigned = tag.id in assignedTagIds
-                ListItem(
-                    checked = isAssigned,
-                    onCheckedChange = {
-                        onAssignedTagsChange(if (it) assignedTagIds + tag.id else assignedTagIds - tag.id)
-                    },
-                    shapes = shapes,
-                    colors = segmentedColorsWithoutSelection(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    leadingContent = { Checkbox(checked = isAssigned, onCheckedChange = null) },
-                ) {
-                    TagLabel(tag)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = {
-            AddTagButton { showCreateDialog = true }
-        },
-    )
-    if (showCreateDialog) {
-        TagEditorDialog(
-            title = stringResource(R.string.add_tag_dialog_text),
-            takenNames = tags.map { it.name },
-            onConfirm = onCreateTag,
+            onConfirm = { name, icon ->
+                createdNames = createdNames + name
+                onCreateTag(name, icon)
+            },
             onDismiss = { showCreateDialog = false },
         )
     }
@@ -313,10 +288,13 @@ private fun TagEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = whileTyping { name = it },
                     label = { Text(stringResource(R.string.dialog_tag_name_hint)) },
                     isError = isTaken,
                     supportingText = if (isTaken) {

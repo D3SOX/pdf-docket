@@ -172,7 +172,11 @@ fun AppRoot(
                         onOpenSettings = { backStack.add(SettingsRoute) },
                         onOpenAbout = { backStack.add(AboutRoute) },
                         onOpenArchive = openArchive,
-                        onBack = goBack,
+                        onBack = {
+                            // a document shown next to the archive is above it
+                            backStack.removeAll { it is DetailsRoute }
+                            goBack()
+                        },
                     )
                 }
                 entry<DetailsRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->

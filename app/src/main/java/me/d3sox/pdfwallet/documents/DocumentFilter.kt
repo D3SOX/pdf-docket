@@ -28,6 +28,17 @@ data class DocumentList(
     val archive: Boolean,
 ) {
     val isFiltered: Boolean get() = visible.size != all.size
+
+    /**
+     * The documents to swipe through in the details. The one with [shownId] stays open on its own when the list
+     * next to it is filtered without it, until the one with [requestedId] is picked there.
+     */
+    fun around(shownId: String, requestedId: String?): List<Document> =
+        if (visible.any { it.id == shownId || it.id == requestedId }) {
+            visible
+        } else {
+            all.filter { it.id == shownId }.ifEmpty { visible }
+        }
 }
 
 /**
@@ -39,8 +50,10 @@ class DocumentFilter @Inject constructor(
     private val repository: DocumentRepository,
     private val settingsRepository: SettingsRepository,
 ) {
-    private val _query = MutableStateFlow("")
-    val query: StateFlow<String> = _query.asStateFlow()
+    private val _query = MutableStateFlow<String?>(null)
+
+    /** null while the search is closed */
+    val query: StateFlow<String?> = _query.asStateFlow()
 
     private val selectedTagIds = MutableStateFlow<Set<Long>>(emptySet())
 
@@ -63,16 +76,16 @@ class DocumentFilter @Inject constructor(
         DocumentList(
             all = documents,
             visible = documents
-                .filter { it.matches(query.trim(), existingSelection, settings) }
+                .filter { it.matches(query.orEmpty().trim(), existingSelection, settings) }
                 .sortedWith(settings.sortOrder.comparator),
             tags = tags,
-            query = query,
+            query = query.orEmpty(),
             selectedTagIds = existingSelection,
             archive = archive,
         )
     }
 
-    fun setQuery(query: String) {
+    fun setQuery(query: String?) {
         _query.value = query
     }
 
@@ -81,7 +94,7 @@ class DocumentFilter @Inject constructor(
     }
 
     fun clear() {
-        _query.value = ""
+        _query.value = null
         selectedTagIds.value = emptySet()
     }
 
@@ -110,7 +123,7 @@ class DocumentFilter @Inject constructor(
 
 private val SortOrder.comparator: Comparator<Document>
     get() {
-        val byName = compareBy<Document, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val byName = compareByName(Document::name)
         return when (this) {
             SortOrder.IMPORT_DATE_DESC -> compareByDescending { it.importedAt }
             SortOrder.IMPORT_DATE_ASC -> compareBy { it.importedAt }

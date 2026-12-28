@@ -86,6 +86,14 @@ class RemindersTest {
     }
 
     @Test
+    fun dueReminders_showLateEveningRemindersWhoseAlarmComesAfterMidnight() {
+        val documents = listOf(document("event", reminder = reminder("2026-11-20", "23:55")))
+
+        dueReminders(documents, Reminded(at("2026-11-20T12:00")), now = at("2026-11-21T00:03"), ZONE)
+            .ids() shouldContainExactly listOf("event/USER")
+    }
+
+    @Test
     fun dueReminders_skipUserRemindersAfterTheArchiveDate() {
         // archived only once the app is opened
         val documents = listOf(document("archived", "2026-11-21T00:00", reminder = reminder("2026-11-21", "10:00")))

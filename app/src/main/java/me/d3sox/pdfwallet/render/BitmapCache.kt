@@ -8,7 +8,7 @@ object BitmapCache {
     private val maxMemory = (Runtime.getRuntime().maxMemory() / 1024).toInt()
 
     @Suppress("MagicNumber")
-    val memoryCache: LruCache<String, Bitmap> by lazy {
+    val pages: LruCache<String, Bitmap> by lazy {
         // Use 1/8th of the available memory for this memory cache.
         object : LruCache<String, Bitmap>(maxMemory / 8) {
             override fun sizeOf(key: String, bitmap: Bitmap): Int = bitmap.byteCount / 1024
@@ -25,8 +25,17 @@ object BitmapCache {
         }
     }
 
+    /** Apart from the pages, a single one of which can be as large as all thumbnails. */
+    @Suppress("MagicNumber")
+    val thumbnails: LruCache<String, Bitmap> by lazy {
+        object : LruCache<String, Bitmap>(maxMemory / 8) {
+            override fun sizeOf(key: String, bitmap: Bitmap): Int = bitmap.byteCount / 1024
+        }
+    }
+
     fun evictAll() {
-        memoryCache.evictAll()
+        pages.evictAll()
+        thumbnails.evictAll()
         scans.evictAll()
     }
 }

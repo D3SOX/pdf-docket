@@ -73,7 +73,7 @@
     <string name="preference_theme_system">Sistema</string>
     <string name="preference_theme_light">Claro</string>
     <string name="preference_theme_dark">Escuro</string>
-    <string name="preference_half_size_barcodes">Exibir códigos de barras em tamanho médio</string>
+    <string name="preference_half_size_barcodes">Exibir códigos de barras na metade do tamanho</string>
     <string name="preference_half_size_barcodes_description">Isso pode melhorar a legibilidade de alguns scanners de código de barras.</string>
     <string name="preference_split_screen">Tela dividida</string>
     <string name="preference_split_screen_description">Exibir o código de barras e o PDF ao mesmo tempo.</string>
@@ -115,7 +115,6 @@
     <string name="back">Voltar</string>
     <string name="more_options">Mais opções</string>
     <string name="close_search">Fechar pesquisa</string>
-    <string name="show_barcode">Mostrar código de barras</string>
     <string name="filter_by_tag">Filtrar por etiqueta</string>
     <string name="view_barcode">Código</string>
     <string name="view_pdf">PDF</string>

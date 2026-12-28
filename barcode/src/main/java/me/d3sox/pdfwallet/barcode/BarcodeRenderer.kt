@@ -194,22 +194,28 @@ internal class BarcodeRendererImpl @Inject constructor(
         return rects
     }
 
-    @Suppress("ComplexCondition")
     private fun encodeBarcodeAsBitmap(
         source: Bitmap,
         hit: BarcodeHit,
         generateNewBarcode: Boolean,
     ): Bitmap? {
-        return if (generateNewBarcode) {
-            val bitMatrix = hit.result.symbol
-             if (bitMatrix == null || bitMatrix.data.isEmpty() || bitMatrix.width == 0 || bitMatrix.height == 0) {
-                createBarcodeFromBytesOrText(hit.result)
-            } else {
-                createBarcodeFromBitMatrix(bitMatrix)
-            }
+        val newBarcode = if (generateNewBarcode) generateBarcode(hit.result) else null
+        return newBarcode ?: cropBarcodeBoundingBox(source, hit)
+    }
+
+    /** Returns null if it can't be generated, e.g. a PZN, whose text is longer than the one it's encoded from. */
+    @Suppress("ComplexCondition")
+    private fun generateBarcode(result: ZxingCpp.Result): Bitmap? = try {
+        val bitMatrix = result.symbol
+        if (bitMatrix == null || bitMatrix.data.isEmpty() || bitMatrix.width == 0 || bitMatrix.height == 0) {
+            createBarcodeFromBytesOrText(result)
         } else {
-            cropBarcodeBoundingBox(source, hit)
+            createBarcodeFromBitMatrix(bitMatrix)
         }
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
     private fun createBarcodeFromBitMatrix(bitMatrix: ZxingCpp.BitMatrix): Bitmap {

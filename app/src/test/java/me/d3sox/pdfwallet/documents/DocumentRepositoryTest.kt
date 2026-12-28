@@ -113,11 +113,11 @@ class DocumentRepositoryTest {
 
     @Test
     fun removePassedReminders_keepsRemindersUntilTheirDayIsOver() = runTest {
-        addDocument("yesterday.pdf")
+        addDocument("past.pdf")
         addDocument("today.pdf")
         // its time has passed, but not its day
         val today = Reminder(LocalDate.now(), LocalTime.MIN)
-        repository.setReminder("yesterday.pdf", Reminder(LocalDate.now().minusDays(1), LocalTime.of(19, 30)))
+        repository.setReminder("past.pdf", Reminder(LocalDate.now().minusDays(2), LocalTime.of(19, 30)))
         repository.setReminder("today.pdf", today)
 
         backgroundScope.launch { repository.removePassedReminders() }
@@ -126,7 +126,7 @@ class DocumentRepositoryTest {
             .first { documents -> documents.count { it.reminder != null } < 2 }
             .associateBy { it.id }
 
-        documents.getValue("yesterday.pdf").reminder shouldBe null
+        documents.getValue("past.pdf").reminder shouldBe null
         documents.getValue("today.pdf").reminder shouldBe today
     }
 
@@ -222,7 +222,7 @@ class DocumentRepositoryTest {
         addDocument("a.pdf")
         addDocument("b.pdf")
         val tagId = repository.createTag("Travel")
-        repository.setTags("a.pdf", setOf(tagId))
+        repository.updateTags(listOf("a.pdf"), setOf(tagId), emptySet())
 
         repository.delete(listOf("a.pdf"))
 
@@ -230,18 +230,6 @@ class DocumentRepositoryTest {
         repository.file("a.pdf").exists().shouldBeFalse()
         // the tag itself stays
         repository.tags.first() shouldContainExactly listOf(Tag(tagId, "Travel"))
-    }
-
-    @Test
-    fun setTags_replacesTheAssignedTags() = runTest {
-        addDocument("a.pdf")
-        val travel = repository.createTag("Travel")
-        val work = repository.createTag("Work")
-        repository.setTags("a.pdf", setOf(travel))
-
-        repository.setTags("a.pdf", setOf(work))
-
-        repository.documents.first().single().tags shouldContainExactly listOf(Tag(work, "Work"))
     }
 
     @Test
@@ -270,9 +258,9 @@ class DocumentRepositoryTest {
         val travel = repository.createTag("Travel")
         val work = repository.createTag("Work")
         val ticket = repository.createTag("Ticket")
-        repository.setTags("a.pdf", setOf(travel, work))
-        repository.setTags("b.pdf", setOf(work))
-        repository.setTags("c.pdf", setOf(work))
+        repository.updateTags(listOf("a.pdf"), setOf(travel, work), emptySet())
+        repository.updateTags(listOf("b.pdf"), setOf(work), emptySet())
+        repository.updateTags(listOf("c.pdf"), setOf(work), emptySet())
 
         repository.updateTags(listOf("a.pdf", "b.pdf"), addedTagIds = setOf(ticket), removedTagIds = setOf(work))
 
@@ -312,7 +300,7 @@ class DocumentRepositoryTest {
     fun deleteTag_removesItFromDocuments() = runTest {
         addDocument("a.pdf")
         val travel = repository.createTag("Travel")
-        repository.setTags("a.pdf", setOf(travel))
+        repository.updateTags(listOf("a.pdf"), setOf(travel), emptySet())
 
         repository.deleteTag(travel)
 

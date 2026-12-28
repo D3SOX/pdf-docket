@@ -31,9 +31,9 @@ class DocumentsViewModel @AssistedInject constructor(
     val documentList: StateFlow<DocumentList?> = filter.documentList(archive)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    val query: StateFlow<String> = filter.query
+    val query: StateFlow<String?> = filter.query
 
-    fun onQueryChange(query: String) = filter.setQuery(query)
+    fun onQueryChange(query: String?) = filter.setQuery(query)
 
     fun onToggleTag(id: Long) = filter.toggleTag(id)
 

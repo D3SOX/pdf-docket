@@ -1,6 +1,8 @@
 <resources>
     <style name="Theme.PdfDocket" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
+        <!-- before Android 9, the fingerprint dialog crashes without an AppCompat theme -->
+        <item name="alertDialogTheme">@style/Theme.AppCompat.DayNight.Dialog.Alert</item>
     </style>
 
     <style name="Theme.PdfDocket.Starting" parent="Theme.SplashScreen">

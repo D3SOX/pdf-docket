@@ -124,7 +124,6 @@
     <string name="back">رجوع</string>
     <string name="more_options">مزيد من الخيارات</string>
     <string name="close_search">إغلاق البحث</string>
-    <string name="show_barcode">إظهار الرمز الشريطي</string>
     <string name="filter_by_tag">تصفية حسب العلامة</string>
     <string name="view_barcode">الرمز الشريطي</string>
     <string name="view_pdf">PDF</string>
