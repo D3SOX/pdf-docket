@@ -98,6 +98,7 @@
     <string name="sort">Ordenar</string>
     <string name="sort_import_date_desc">Fecha de importación (más recientes primero)</string>
     <string name="sort_import_date_asc">Fecha de importación (más antiguos primero)</string>
+    <string name="sort_upcoming_date">Próxima fecha (más cercanas primero)</string>
     <string name="sort_name_asc">Nombre de documento (A–Z)</string>
     <string name="sort_name_desc">Nombre de documento (Z–A)</string>
     <string name="sort_size_desc">Tamaño de archivo (más grandes primero)</string>

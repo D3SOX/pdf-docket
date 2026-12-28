@@ -30,7 +30,7 @@ PDF Docket is a fork of the last open source version and stays under the GPLv3. 
 - Double-tap a barcode to turn it by 90°, hide the view switcher, fit PDF pages to the width, or turn the screen and pin the app before handing your phone over.
 - Reopen a document at the barcode and page you left it on.
 - Tag documents and give each tag an icon, and add a note such as a seat or booking number.
-- Search documents by name or note, sort them by import date, name or file size, or drag them into your own order, and show them as a grid or a list.
+- Search documents by name or note, sort them by import date, upcoming date (from reminders and archive dates), name or file size, or drag them into your own order, and show them as a grid or a list.
 - Select several documents to tag, share or delete them together.
 - Archive documents to hide them from the list without deleting them, or pick a date for the app to archive a document automatically and remind you the day before.
 - Set a reminder on a document, e.g. for the day of an event, with an optional time.

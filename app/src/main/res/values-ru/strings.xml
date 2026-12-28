@@ -101,6 +101,7 @@
     <string name="sort">Сортировка</string>
     <string name="sort_import_date_desc">Дата импорта (сначала новые)</string>
     <string name="sort_import_date_asc">Дата импорта (сначала старые)</string>
+    <string name="sort_upcoming_date">Предстоящая дата (сначала ближайшие)</string>
     <string name="sort_name_asc">Название документа (А–Я)</string>
     <string name="sort_name_desc">Название документа (Я–А)</string>
     <string name="sort_size_desc">Размер файла (сначала большие)</string>

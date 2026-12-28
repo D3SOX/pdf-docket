@@ -462,6 +462,7 @@ private val SortOrder.icon: Int
     get() = when (this) {
         SortOrder.IMPORT_DATE_DESC -> R.drawable.mdi_sort_calendar_descending
         SortOrder.IMPORT_DATE_ASC -> R.drawable.mdi_sort_calendar_ascending
+        SortOrder.UPCOMING_DATE -> R.drawable.event_upcoming_24px
         SortOrder.NAME_ASC -> R.drawable.mdi_sort_alphabetical_ascending
         SortOrder.NAME_DESC -> R.drawable.mdi_sort_alphabetical_descending
         SortOrder.SIZE_DESC -> R.drawable.mdi_sort_numeric_descending
@@ -473,6 +474,7 @@ private val SortOrder.label: Int
     get() = when (this) {
         SortOrder.IMPORT_DATE_DESC -> R.string.sort_import_date_desc
         SortOrder.IMPORT_DATE_ASC -> R.string.sort_import_date_asc
+        SortOrder.UPCOMING_DATE -> R.string.sort_upcoming_date
         SortOrder.NAME_ASC -> R.string.sort_name_asc
         SortOrder.NAME_DESC -> R.string.sort_name_desc
         SortOrder.SIZE_DESC -> R.string.sort_size_desc

@@ -39,6 +39,7 @@ import javax.inject.Singleton
 private const val ARCHIVE_CHANNEL_ID = "archive_reminders"
 private const val CHANNEL_ID = "reminders"
 private const val REMINDED_UNTIL = "remindedUntil"
+private const val HANDLED = "handled"
 // the shortest one that Android 12 and later allow
 private const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
 
@@ -51,7 +52,21 @@ internal data class ScheduledReminder(val document: Document, val kind: Kind, va
         /** the [Document.reminder] the user picked, e.g. on the day of an event */
         USER,
     }
+
+    /** Stays the same in another time zone, unlike [at], but not when the date changes */
+    val key: String
+        get() = when (kind) {
+            Kind.ARCHIVE -> "${document.id}/$kind/${document.archiveAt}"
+            Kind.USER -> "${document.id}/$kind/${document.reminder?.date}/${document.reminder?.time}"
+        }
 }
+
+/**
+ * What the last check did: reminders up to [until], in epoch millis, were shown or skipped. [handled] are the
+ * [ScheduledReminder.key]s of the ones whose dates are still set, as their time comes again after travelling
+ * to an earlier time zone.
+ */
+internal data class Reminded(val until: Long, val handled: Set<String> = emptySet())
 
 /**
  * Reminds of each document in the morning before the day it gets archived automatically, its last day,
@@ -68,7 +83,7 @@ class Reminders @Inject constructor(
     private val notificationManager = NotificationManagerCompat.from(context)
     private val mutex = Mutex()
 
-    // reminders up to this time were shown or skipped, the name is from when there were only archive reminders
+    // stores what was Reminded, the name is from when there were only archive reminders
     private val preferences by lazy { context.getSharedPreferences("archive_reminders", Context.MODE_PRIVATE) }
 
     private val alarm: PendingIntent get() = alarm(requestCode = 0)
@@ -114,23 +129,20 @@ class Reminders @Inject constructor(
 
     /**
      * Shows the reminders that are due, except for the [skip] kinds of the documents with those ids,
-     * removes the user's reminders that have passed, and schedules the next one.
+     * and schedules the next one.
      */
     internal suspend fun remindDue(skip: Set<Pair<String, ScheduledReminder.Kind>> = emptySet()) = mutex.withLock {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val documents = documentRepository.documents.first()
-        val due = dueReminders(documents, remindedUntil(), now, zone).filterNot { it.document.id to it.kind in skip }
+        val reminded = reminded()
+        val due = dueReminders(documents, reminded, now, zone).filterNot { it.document.id to it.kind in skip }
         if (due.isNotEmpty() && canNotify()) {
             val hideNames = settingsRepository.settings.first().requireAuthentication
             createChannels()
             due.forEach { notify(it, hideNames) }
         }
-        setRemindedUntil(now)
-        documents.forEach { document ->
-            // a reminder set after the documents were read stays
-            document.reminder?.takeIf { it.at(zone) <= now }?.let { documentRepository.removeReminder(document.id, it) }
-        }
+        setReminded(Reminded(until = now, handledReminders(documents, reminded.handled, now, zone)))
         schedule(documents)
     }
 
@@ -148,7 +160,7 @@ class Reminders @Inject constructor(
     }
 
     private suspend fun schedule(documents: List<Document>) {
-        val next = nextReminder(documents, remindedUntil(), ZoneId.systemDefault())
+        val next = nextReminder(documents, reminded(), ZoneId.systemDefault())
         if (next != null) {
             // Exact alarms need a permission. This one is at most a few minutes late, but waits while the device dozes.
             alarmManager.setWindow(AlarmManager.RTC_WAKEUP, next, ALARM_WINDOW_MILLIS, alarm)
@@ -211,16 +223,22 @@ class Reminders @Inject constructor(
     }
 
     /** The first time, there are no reminders before now. */
-    private suspend fun remindedUntil(): Long = withContext(dispatcher) {
+    private suspend fun reminded(): Reminded = withContext(dispatcher) {
         if (!preferences.contains(REMINDED_UNTIL)) {
             preferences.edit(commit = true) { putLong(REMINDED_UNTIL, System.currentTimeMillis()) }
         }
-        preferences.getLong(REMINDED_UNTIL, 0)
+        Reminded(
+            until = preferences.getLong(REMINDED_UNTIL, 0),
+            handled = preferences.getStringSet(HANDLED, null).orEmpty().toSet(),
+        )
     }
 
-    private suspend fun setRemindedUntil(time: Long) = withContext(dispatcher) {
+    private suspend fun setReminded(reminded: Reminded) = withContext(dispatcher) {
         // written right away, the process may stop once the reminders are shown
-        preferences.edit(commit = true) { putLong(REMINDED_UNTIL, time) }
+        preferences.edit(commit = true) {
+            putLong(REMINDED_UNTIL, reminded.until)
+            putStringSet(HANDLED, reminded.handled)
+        }
     }
 }
 
@@ -263,10 +281,17 @@ internal fun scheduledReminders(documents: List<Document>, zone: ZoneId): List<S
         )
     }
 
-/** The reminders that are after [remindedUntil] and not after [now], and not late yet */
-internal fun dueReminders(documents: List<Document>, remindedUntil: Long, now: Long, zone: ZoneId) =
-    scheduledReminders(documents, zone).filter { it.at in (remindedUntil + 1)..now && now < it.lateAt }
+/** The reminders that came since the last check, [reminded], until [now], and aren't late yet */
+internal fun dueReminders(documents: List<Document>, reminded: Reminded, now: Long, zone: ZoneId) =
+    scheduledReminders(documents, zone)
+        .filter { it.at in (reminded.until + 1)..now && now < it.lateAt && it.key !in reminded.handled }
 
-/** When the first reminder after [remindedUntil] is due, or null if there is none. It may be due already. */
-internal fun nextReminder(documents: List<Document>, remindedUntil: Long, zone: ZoneId): Long? =
-    scheduledReminders(documents, zone).map { it.at }.filter { it > remindedUntil }.minOrNull()
+/** The new [Reminded.handled], with the reminders until [now] and the ones that were already [handled] */
+internal fun handledReminders(documents: List<Document>, handled: Set<String>, now: Long, zone: ZoneId): Set<String> =
+    scheduledReminders(documents, zone).filter { it.at <= now || it.key in handled }.map { it.key }.toSet()
+
+/** When the first reminder after the last check, [reminded], is due, which it may be already, or null without one */
+internal fun nextReminder(documents: List<Document>, reminded: Reminded, zone: ZoneId): Long? =
+    scheduledReminders(documents, zone)
+        .filter { it.at > reminded.until && it.key !in reminded.handled }
+        .minOfOrNull { it.at }

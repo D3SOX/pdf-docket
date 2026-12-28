@@ -24,6 +24,8 @@ enum class DocumentLayout { GRID, LIST }
 enum class SortOrder {
     IMPORT_DATE_DESC,
     IMPORT_DATE_ASC,
+    /** by the reminder, or else the last day before the document gets archived automatically */
+    UPCOMING_DATE,
     NAME_ASC,
     NAME_DESC,
     SIZE_DESC,

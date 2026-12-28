@@ -92,6 +92,7 @@
     <string name="sort">정렬</string>
     <string name="sort_import_date_desc">가져온 날짜 (최신순)</string>
     <string name="sort_import_date_asc">가져온 날짜 (오래된순)</string>
+    <string name="sort_upcoming_date">다가오는 날짜 (가까운 순)</string>
     <string name="sort_name_asc">문서 이름 (A–Z)</string>
     <string name="sort_name_desc">문서 이름 (Z–A)</string>
     <string name="sort_size_desc">파일 크기 (큰 순)</string>

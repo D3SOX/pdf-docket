@@ -23,6 +23,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -76,6 +78,21 @@ class DocumentFilterTest {
         visibleNames() shouldContainExactly listOf("gamma", "Alpha", "beta")
         certificateDao.reorder(listOf("1.pdf", "3.pdf", "2.pdf"))
         visibleNames() shouldContainExactly listOf("beta", "gamma", "Alpha")
+    }
+
+    @Test
+    fun sortByUpcomingDate_usesTheReminderOrTheLastDayBeforeArchiving() = runTest {
+        settingsRepository.update { it.copy(sortOrder = SortOrder.UPCOMING_DATE) }
+        val day = LocalDate.of(2030, 5, 1)
+        certificateDao.insert(Certificate(id = "4.pdf", name = "undated", importedAt = 4))
+        certificateDao.setReminder("1.pdf", day.plusDays(1).toEpochDay(), null)
+        // its last day is before the reminder
+        certificateDao.setArchiveAt("2.pdf", day.plusDays(1).startMillis(ZoneId.systemDefault()))
+        visibleNames() shouldContainExactly listOf("Alpha", "beta", "undated", "gamma")
+
+        // the reminder counts, not the archive date
+        certificateDao.setReminder("2.pdf", day.plusDays(1).toEpochDay(), 19 * 60)
+        visibleNames() shouldContainExactly listOf("beta", "Alpha", "undated", "gamma")
     }
 
     @Test

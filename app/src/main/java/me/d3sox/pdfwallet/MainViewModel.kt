@@ -12,6 +12,7 @@ import me.d3sox.pdfwallet.pdfimporter.PdfImporter
 import me.d3sox.pdfwallet.settings.AppSettings
 import me.d3sox.pdfwallet.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -89,8 +90,11 @@ class MainViewModel @Inject constructor(
         _events.send(MainEvent.OpenDocument(id, archived))
     }
 
-    /** Archives documents when their archive date is reached, until cancelled. */
-    suspend fun archiveWhenDue() = documentRepository.archiveWhenDue()
+    /** Archives documents when their archive date is reached and removes reminders when their day is over. */
+    suspend fun handlePassedDates(): Unit = coroutineScope {
+        launch { documentRepository.archiveWhenDue() }
+        launch { documentRepository.removePassedReminders() }
+    }
 
     fun onPasswordEntered(password: String) {
         passwords.trySend(password)

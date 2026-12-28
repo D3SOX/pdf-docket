@@ -112,20 +112,22 @@ class DocumentRepositoryTest {
     }
 
     @Test
-    fun removeReminder_keepsAReminderThatWasChangedMeanwhile() = runTest {
-        addDocument("fired.pdf")
-        addDocument("changed.pdf")
-        val fired = Reminder(LocalDate.of(2030, 5, 1))
-        val changed = Reminder(LocalDate.of(2030, 5, 1), LocalTime.of(19, 30))
-        repository.setReminder("fired.pdf", fired)
-        repository.setReminder("changed.pdf", changed)
+    fun removePassedReminders_keepsRemindersUntilTheirDayIsOver() = runTest {
+        addDocument("yesterday.pdf")
+        addDocument("today.pdf")
+        // its time has passed, but not its day
+        val today = Reminder(LocalDate.now(), LocalTime.MIN)
+        repository.setReminder("yesterday.pdf", Reminder(LocalDate.now().minusDays(1), LocalTime.of(19, 30)))
+        repository.setReminder("today.pdf", today)
 
-        repository.removeReminder("fired.pdf", fired)
-        repository.removeReminder("changed.pdf", fired)
+        backgroundScope.launch { repository.removePassedReminders() }
 
-        val documents = repository.documents.first().associateBy { it.id }
-        documents.getValue("fired.pdf").reminder shouldBe null
-        documents.getValue("changed.pdf").reminder shouldBe changed
+        val documents = repository.documents
+            .first { documents -> documents.count { it.reminder != null } < 2 }
+            .associateBy { it.id }
+
+        documents.getValue("yesterday.pdf").reminder shouldBe null
+        documents.getValue("today.pdf").reminder shouldBe today
     }
 
     @Test

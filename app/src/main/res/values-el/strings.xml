@@ -96,6 +96,7 @@
     <string name="sort">Ταξινόμηση</string>
     <string name="sort_import_date_desc">Ημερομηνία εισαγωγής (νεότερα πρώτα)</string>
     <string name="sort_import_date_asc">Ημερομηνία εισαγωγής (παλαιότερα πρώτα)</string>
+    <string name="sort_upcoming_date">Επερχόμενη ημερομηνία (πλησιέστερα πρώτα)</string>
     <string name="sort_name_asc">Όνομα εγγράφου (Α–Ω)</string>
     <string name="sort_name_desc">Όνομα εγγράφου (Ω–Α)</string>
     <string name="sort_size_desc">Μέγεθος αρχείου (μεγαλύτερα πρώτα)</string>

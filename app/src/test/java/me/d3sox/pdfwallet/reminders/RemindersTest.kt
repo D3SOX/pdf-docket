@@ -60,7 +60,7 @@ class RemindersTest {
             document("kept"),
         )
 
-        dueReminders(documents, remindedUntil = at("2026-11-19T12:00"), now = at("2026-11-20T09:05"), ZONE)
+        dueReminders(documents, Reminded(at("2026-11-19T12:00")), now = at("2026-11-20T09:05"), ZONE)
             .ids() shouldContainExactly listOf("due/ARCHIVE", "due/USER")
     }
 
@@ -69,7 +69,7 @@ class RemindersTest {
         // e.g. the device was off since the day before
         val documents = listOf(document("passed", "2026-11-21T00:00"))
 
-        dueReminders(documents, remindedUntil = at("2026-11-19T12:00"), now = at("2026-11-21T08:00"), ZONE)
+        dueReminders(documents, Reminded(at("2026-11-19T12:00")), now = at("2026-11-21T08:00"), ZONE)
             .shouldContainExactly(emptyList())
     }
 
@@ -81,7 +81,7 @@ class RemindersTest {
             document("yesterday", reminder = reminder("2026-11-20", "10:00")),
         )
 
-        dueReminders(documents, remindedUntil = at("2026-11-19T12:00"), now = at("2026-11-21T20:00"), ZONE)
+        dueReminders(documents, Reminded(at("2026-11-19T12:00")), now = at("2026-11-21T20:00"), ZONE)
             .ids() shouldContainExactly listOf("today/USER")
     }
 
@@ -90,7 +90,7 @@ class RemindersTest {
         // archived only once the app is opened
         val documents = listOf(document("archived", "2026-11-21T00:00", reminder = reminder("2026-11-21", "10:00")))
 
-        dueReminders(documents, remindedUntil = at("2026-11-21T09:00"), now = at("2026-11-21T10:05"), ZONE)
+        dueReminders(documents, Reminded(at("2026-11-21T09:00")), now = at("2026-11-21T10:05"), ZONE)
             .shouldContainExactly(emptyList())
     }
 
@@ -121,9 +121,33 @@ class RemindersTest {
             document("event", reminder = reminder("2026-11-22", "19:30")),
         )
 
-        nextReminder(documents, remindedUntil = at("2026-11-19T12:00"), ZONE) shouldBe at("2026-11-21T09:00")
-        nextReminder(documents, remindedUntil = at("2026-11-21T09:00"), ZONE) shouldBe at("2026-11-22T09:00")
-        nextReminder(documents, remindedUntil = at("2026-11-22T09:00"), ZONE) shouldBe at("2026-11-22T19:30")
-        nextReminder(documents, remindedUntil = at("2026-11-22T19:30"), ZONE) shouldBe null
+        nextReminder(documents, Reminded(at("2026-11-19T12:00")), ZONE) shouldBe at("2026-11-21T09:00")
+        nextReminder(documents, Reminded(at("2026-11-21T09:00")), ZONE) shouldBe at("2026-11-22T09:00")
+        nextReminder(documents, Reminded(at("2026-11-22T09:00")), ZONE) shouldBe at("2026-11-22T19:30")
+        nextReminder(documents, Reminded(at("2026-11-22T19:30")), ZONE) shouldBe null
+    }
+
+    @Test
+    fun handledReminders_dontComeAgainInAnEarlierTimeZone() {
+        val newYork = ZoneId.of("America/New_York")
+        // set in New York, where the archive date starts at midnight
+        val archiveAt = LocalDate.parse("2026-11-21").atStartOfDay(newYork).toInstant().toEpochMilli()
+        val event = document("event", reminder = reminder("2026-11-20"))
+        val documents = listOf(event, document("archive").copy(archiveAt = archiveAt))
+        val remindedAt = at("2026-11-20T09:05")
+        val landedAt = at("2026-11-20T14:00")
+
+        val handled = handledReminders(documents, emptySet(), now = remindedAt, ZONE)
+        // checked again on arrival, at 8:00 in New York
+        val reminded = Reminded(landedAt, handledReminders(documents, handled, now = landedAt, newYork))
+        nextReminder(documents, reminded, newYork) shouldBe null
+        dueReminders(documents, reminded, now = at("2026-11-20T15:05"), newYork)
+            .shouldContainExactly(emptyList())
+
+        // but a changed one does
+        val changed = listOf(event.copy(reminder = reminder("2026-11-20", "09:30")))
+        nextReminder(changed, reminded, newYork) shouldBe at("2026-11-20T15:30")
+        // and one that was removed isn't remembered
+        handledReminders(listOf(document("event")), reminded.handled, now = landedAt, newYork) shouldBe emptySet()
     }
 }
