@@ -1,41 +1,24 @@
-PDF Docket bewahrt Ihre wichtigsten PDFs wie Tickets, Ausweise und Zertifikate auf und zeigt sie an. Sie inkludiert eine bequeme, formatfüllende Barcode Anzeige, falls ein Barcode im PDF vorhanden ist.
+PDF Docket bewahrt deine Tickets, Ausweise, Zertifikate und andere PDFs an einem Ort auf und zeigt ihre Barcodes im Vollbild. Importiere ein PDF in der App oder öffne oder teile es aus deinem Dateimanager, deiner E-Mail-App oder deinem Browser mit PDF Docket.
 
-Kurzanleitung
-- "PDF Docket" öffnen
-- PDF importieren
-- Fertig
+Barcodes
+- Im Vollbild oder im geteilten Bildschirm zusammen mit der passenden PDF-Seite
+- QR, Aztec, DataMatrix, PDF417, UPC-A, UPC-E, EAN-8, EAN-13, Code 39, Code 93, Code 128, ITF und Codabar
+- Wähle, welche Barcodes eines Dokuments angezeigt werden, drehe sie um 90° oder zeige sie in halber Größe an
 
-Kurzanleitung Alternativ
-- Dateibrowser, E-Mail-App, Webbrowser, Adobe Reader oder ähnliche App öffnen
-- PDF mit "PDF Docket" öffnen/teilen
-- Fertig
+Dokumente
+- Importiere mehrere PDFs auf einmal, auch passwortgeschützte
+- Finde sie nach Name, Notiz oder Tag, sortiere sie nach Datum, Name, Größe oder in deiner eigenen Reihenfolge und zeige sie als Raster oder Liste an
+- Lass dich erinnern, z. B. am Tag einer Veranstaltung
+- Archiviere Dokumente sofort oder automatisch an einem gewählten Datum
+- Öffne ein Dokument vom Startbildschirm, über ein Widget mit seinem Barcode oder aus den Schnelleinstellungen
+- Teile Dokumente mit anderen Apps, z. B. zum Drucken
+- Erstelle verschlüsselte Backups aller Dokumente und Tags
 
-Beschreibung
-Sehr simple App, die nichts anderes macht, als PDF Zertifikate bequem aufzubewahren und anzuzeigen. Sie können Sie für Öffi-Tickets, Rechnungen, Verträge, Zertifikate und jeglicher anderer PDF-Datei verwenden.
-Die PDF-Datei muss in die App importiert werden. Anschließend wird der Barcode im Vollbild angezeigt, sowie das PDF-Dokument selbst. Das war's auch schon.
-
-Zurzeit unterstützte Barcode-Typen:
-- 2D-Codes: QR, Aztec, DataMatrix und PDF417
-- Strichcodes (1D-Codes): UPC-A, UPC-E, EAN-8, EAN-13, CODE-39, CODE-93, CODE-128, ITF und Codabar
-
-Mehr Funktionen
-- Kann Barcodes in PDFs erkennen und extrahieren
-- (Optionale) Fingerabdruck-Authentifizierung
-- PDFs individuell sortierbar und benennbar
-- PDFs können geöffnet werden
-- PDFs aus anderen Apps teilen
-- PDFs mit anderen Apps teilen (ermöglicht indirekt Drucken)
-- Dark Mode (Dokument bleibt in Originalfarbe)
-- Liest auch passwortgeschützte PDFs
-- Tags zu Dokumenten hinzufügen
-- Dokumente nach Tags filtern
-- Option um Dokumentenfarben zu invertieren im Dark Mode
-- Option um den dunklen oder hellen Theme-Mode zu erzwingen (überschreibt System-Einstellung)
-- Option um Barcodes in halber Größe anzuzeigen
-- Option um Barcode und PDF gleichzeitig im geteilten Bildschirm anzuzeigen
-- Mehrere PDFs auf einmal importieren
-- Dokumente zum Startbildschirm hinzufügen
-- Verschlüsselte Backups aller Dokumente und Tags
+Anzeige
+- Helles und dunkles Design, auf Wunsch mit invertierten PDF-Farben
+- Öffnet Dokumente wieder bei dem Barcode und der Seite, wo du aufgehört hast
+- Drehe den Bildschirm oder fixiere die App, bevor du dein Handy aus der Hand gibst
 
 Privatsphäre
-Diese App schätzt Ihre Privatsphäre, indem sie vollständig offline funktioniert. Keine Werbung, kein Tracking.
+- Funktioniert vollständig offline, ohne Werbung und Tracking
+- Sperre die App mit Fingerabdruck, Gesicht oder Geräte-PIN
