@@ -33,6 +33,14 @@ jobs:
         distribution: 'temurin'
         cache: 'gradle'
 
+    - name: Cache the Android files of Robolectric
+      # the unit tests download them from Maven while running, and fail if that doesn't work
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+        restore-keys: robolectric-
+
     - name: Check that the tag matches versionName and has release notes
       run: |
         VERSION_NAME=${GITHUB_REF_NAME#v}
