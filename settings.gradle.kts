@@ -20,7 +20,3 @@ dependencyResolutionManagement {
 rootProject.name = "pdfwallet"
 
 include(":app")
-include(":barcode")
-include(":pdfdecryptor")
-include(":pdfimporter")
-include(":pdfrenderer")

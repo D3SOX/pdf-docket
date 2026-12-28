@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-internal class FileImportRepo @Inject constructor(@ApplicationContext private val context: Context) {
+class FileImportRepo @Inject constructor(@ApplicationContext private val context: Context) {
 
     suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.use { input ->

@@ -82,16 +82,16 @@ private data class BarcodeHit(
  * [preferred] is true for the barcodes of the preferred format of their page, e.g. a ticket code
  * instead of an advertisement.
  */
-public data class FoundBarcode(val bitmap: Bitmap, val key: String, val preferred: Boolean)
+data class FoundBarcode(val bitmap: Bitmap, val key: String, val preferred: Boolean)
 
 /**
  * [complete] is false if a part of the page couldn't be searched, e.g. for lack of memory.
  */
-public data class PageBarcodes(val barcodes: List<FoundBarcode>, val complete: Boolean)
+data class PageBarcodes(val barcodes: List<FoundBarcode>, val complete: Boolean)
 
-public interface BarcodeRenderer {
+interface BarcodeRenderer {
     /** Returns the barcodes of the page in reading order. */
-    public suspend fun getBarcodes(
+    suspend fun getBarcodes(
         document: Bitmap,
         tryExtraHard: Boolean,
         generateNewBarcode: Boolean

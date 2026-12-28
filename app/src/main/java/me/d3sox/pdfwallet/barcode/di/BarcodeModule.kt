@@ -10,7 +10,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-public abstract class BarcodeModule {
+abstract class BarcodeModule {
 
     @Binds
     internal abstract fun bindBarcodeRenderer(

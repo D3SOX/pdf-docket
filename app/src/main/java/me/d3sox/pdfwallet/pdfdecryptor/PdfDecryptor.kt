@@ -7,10 +7,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-public class PdfDecryptor @Inject constructor() {
+class PdfDecryptor @Inject constructor() {
 
     /** Replaces the file with a copy without the password, returns false if the password is wrong. */
-    public suspend fun decrypt(password: String, file: File): Boolean = withContext(Dispatchers.IO) {
+    suspend fun decrypt(password: String, file: File): Boolean = withContext(Dispatchers.IO) {
         // PDFBox reads lazily from the file, so saving into it directly could corrupt the document
         val decrypted = File.createTempFile("decrypted", ".pdf", file.absoluteFile.parentFile)
         try {

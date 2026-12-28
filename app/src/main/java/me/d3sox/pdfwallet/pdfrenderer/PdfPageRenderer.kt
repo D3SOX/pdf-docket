@@ -22,7 +22,7 @@ private const val HEAP_SHARE_PER_BITMAP = 4
 private const val BYTES_PER_PIXEL = 4
 
 /** Renders the pages of the app's file with the [fileName], which stays open from the first page until [close]. */
-public class PdfPageRenderer(
+class PdfPageRenderer(
     context: Context,
     fileName: String,
     private val dispatcher: CoroutineDispatcher,
@@ -33,7 +33,7 @@ public class PdfPageRenderer(
     private var renderer: PdfRenderer? = null
     private var fileDescriptor: ParcelFileDescriptor? = null
 
-    public suspend fun loadFile(): Unit = withContext(dispatcher) {
+    suspend fun loadFile(): Unit = withContext(dispatcher) {
         // Loading again would otherwise leak the previous file descriptor
         close()
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -42,7 +42,7 @@ public class PdfPageRenderer(
     }
 
     /** Returns 0 if the file can't be opened. */
-    public suspend fun getPageCount(): Int = withContext(dispatcher) {
+    suspend fun getPageCount(): Int = withContext(dispatcher) {
         try {
             if (renderer == null) loadFile()
             renderer?.pageCount ?: 0
@@ -51,7 +51,7 @@ public class PdfPageRenderer(
         }
     }
 
-    public fun close() {
+    fun close() {
         try {
             renderer?.use {}
             fileDescriptor?.use {}
@@ -61,7 +61,7 @@ public class PdfPageRenderer(
     }
 
     /** Renders the page at most [maxWidth] pixels wide, if given, which is cheaper than scaling it down later */
-    public suspend fun renderPage(
+    suspend fun renderPage(
         pageIndex: Int,
         highResolution: Boolean,
         maxWidth: Int? = null,

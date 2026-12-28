@@ -10,13 +10,13 @@ import kotlinx.coroutines.Dispatchers
 import java.util.UUID
 import javax.inject.Inject
 
-public class PdfImporter @Inject internal constructor(
+class PdfImporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val fileRepo: FileImportRepo,
     private val pdfDecryptor: PdfDecryptor,
 ) {
     /** Copies the file into the app, returns null if that fails. */
-    public suspend fun preparePendingFile(uri: Uri): PendingCertificate? {
+    suspend fun preparePendingFile(uri: Uri): PendingCertificate? {
         val fileName = "${UUID.randomUUID()}.pdf"
         return try {
             fileRepo.copyToApp(uri, fileName)
@@ -32,15 +32,15 @@ public class PdfImporter @Inject internal constructor(
     }
 
     /** Deletes the copy of a file that isn't imported after all. */
-    public fun deletePendingFile(pendingFile: PendingCertificate) {
+    fun deletePendingFile(pendingFile: PendingCertificate) {
         fileRepo.getFile(pendingFile.fileName).delete()
     }
 
-    public suspend fun importPendingFile(pendingFile: PendingCertificate, password: String?): PdfImportResult =
+    suspend fun importPendingFile(pendingFile: PendingCertificate, password: String?): PdfImportResult =
         if (password == null) open(pendingFile) else importPasswordProtectedPdf(pendingFile, password)
 
     /** Deletes the file a document was imported from, returns whether it worked. */
-    public suspend fun deleteSourceFile(uri: Uri): Boolean = fileRepo.deleteSource(uri)
+    suspend fun deleteSourceFile(uri: Uri): Boolean = fileRepo.deleteSource(uri)
 
     private suspend fun importPasswordProtectedPdf(pendingFile: PendingCertificate, password: String): PdfImportResult =
         try {
@@ -84,8 +84,8 @@ public class PdfImporter @Inject internal constructor(
     }
 }
 
-public sealed class PdfImportResult {
-    public data object Success : PdfImportResult()
-    public data object PasswordRequired : PdfImportResult()
-    public data object ParsingError : PdfImportResult()
+sealed class PdfImportResult {
+    data object Success : PdfImportResult()
+    data object PasswordRequired : PdfImportResult()
+    data object ParsingError : PdfImportResult()
 }
