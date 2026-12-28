@@ -1,37 +1,14 @@
 # How to contribute
-Thank you for your interest in contributing to this project!
 
-## Did you find a bug?
-- Check the Issues section if the bug is already known
-- If there is no existing GitHub Issue then please create one
-- Please use the "Bug report" template for creating the Issue
+Search the [issues](https://github.com/D3SOX/pdf-docket/issues) before opening a new one for a bug, an idea or a question.
 
-## Do you have a fix for a bug?
-- Reference the bug ticket in your pull request
-- See further down for more infos about changes to the code
+- **New features.** Open an issue first and wait for approval before you build one. That is decided case by case, mostly by how many people would use it.
+- **Bug fixes.** Open a pull request and mention the issue it fixes.
+- **Translations.** They are in `app/src/main/res/values-<language>/strings.xml`. Open a pull request with new or better ones.
 
-## Would you like a new feature?
-- Check the Issues section if the feature was already requested
-- If there is none yet then create a new GitHub Issue
-- Please use the "Feature request" template for creating the Issue
+You need JDK 21. Before you open a pull request, build the app and run the checks:
 
-## Would you like to implement a new feature?
-- Please wait with implementation until an official collaborator gives the go
-- As a rule of thumb the feature will receive green light, if there is enough demand from various users
-- Reference the feature request ticket in your pull request
-- See further down for more infos about changes to the code
-
-## Would you like to propose changes to the code?
-1. To do so fork the repo
-2. Create a new branch
-3. Push your changes to your new branch
-4. Open a pull request to this repo
-- Please try to follow the general coding style of the project
-- There is no guarantee that every PR will get accepted, it's decided case by case
-
-## Would you like to translate the app?
-- Translations live in `app/src/main/res/values-<language>/strings.xml`
-- Open a pull request with new or improved translations
-
-## Need support?
-Ask in the [issue tracker](https://github.com/D3SOX/pdf-docket/issues).
+```sh
+./gradlew assembleDebug
+./gradlew detekt lintDebug testDebugUnitTest
+```

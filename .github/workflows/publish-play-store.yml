@@ -45,16 +45,9 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
-      - name: Configure Play credentials
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          [[ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]] || { echo 'Configure PLAY_SERVICE_ACCOUNT_JSON before publishing.'; exit 1; }
-          umask 077
-          PLAY_JSON_KEY="$RUNNER_TEMP/play-service-account.json"
-          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$PLAY_JSON_KEY"
-          echo "PLAY_JSON_KEY=$PLAY_JSON_KEY" >> "$GITHUB_ENV"
       - name: Verify track access
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane android verify_play
       - name: Download the release bundle and write its notes
         if: ${{ !inputs.verify_only }}
@@ -72,12 +65,6 @@ jobs:
           cat play-release/notes.txt
       - name: Submit to the testing track
         if: ${{ !inputs.verify_only }}
-        run: bundle exec fastlane android publish_play aab:play-release/pdf-docket.aab notes:play-release/notes.txt
-      - name: Record submission
-        if: ${{ success() && !inputs.verify_only }}
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: printf 'Submitted %s to the Google Play testing track. Google checks and review can still be pending.\n' "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
-      - name: Remove credentials
-        if: always()
-        run: rm -f "$RUNNER_TEMP/play-service-account.json"
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: bundle exec fastlane android publish_play aab:play-release/pdf-docket.aab notes:play-release/notes.txt

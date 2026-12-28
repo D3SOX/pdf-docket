@@ -1,9 +1,9 @@
 name: Release
 
-# Push an annotated version tag to release. Its message is the changelog of the GitHub release, e.g.:
+# To release, bump versionCode and versionName in app/build.gradle.kts and write the F-Droid and Google Play
+# release notes to fastlane/metadata/android/en-US/changelogs/<versionCode>.txt, in plain text and at most
+# 500 characters. Then push an annotated tag with the changelog of the GitHub release as its message, e.g.:
 # git tag -a v1.0.0 -F changelog.md && git push origin v1.0.0
-# F-Droid and Google Play show fastlane/metadata/android/en-US/changelogs/<versionCode>.txt,
-# which the tagged commit must contain.
 on:
   push:
     tags: [ 'v*.*.*' ]
@@ -18,8 +18,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
-    env:
-      JAVA_VERSION: '21'
 
     steps:
     - name: Checkout repo
@@ -30,7 +28,7 @@ jobs:
     - name: Set up JDK
       uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
       with:
-        java-version: ${{ env.JAVA_VERSION }}
+        java-version: '21'
         distribution: 'temurin'
         cache: 'gradle'
 
@@ -93,9 +91,9 @@ jobs:
       with:
         name: test_reports
         path: |
-          */build/reports/detekt/detekt.html
-          */build/reports/lint-results-release.html
-          */build/reports/tests/testDebugUnitTest/
+          app/build/reports/detekt/detekt.html
+          app/build/reports/lint-results-release.html
+          app/build/reports/tests/testDebugUnitTest/
 
   # enable by setting the repository variable PLAY_PUBLISHING to true, see play/SUBMISSION.txt
   publish-play-store:

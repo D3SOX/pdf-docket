@@ -1,6 +1,6 @@
 <h1><img src="website/logo.svg" alt="" width="40" height="40" align="left">PDF Docket</h1>
 
-An Android app that stores your PDF tickets, passes and certificates and shows their barcodes in fullscreen.
+An app for Android 7.0 and later that stores your PDF tickets, passes and certificates and shows their barcodes in fullscreen.
 
 <p>
   <a href="https://f-droid.org/packages/me.d3sox.pdfwallet/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80"></a><!--
@@ -40,21 +40,6 @@ PDF Docket is a fork of the last open source version and stays under the GPLv3. 
 - Open password protected PDFs and lock the app with biometrics or the device PIN.
 - Use a light or dark theme, in blue or in your system colors on Android 12 and later.
 - Work offline, with no internet permission, ads or tracking.
-
-## Building
-
-The app requires JDK 21 to build and runs on Android 7.0 or later.
-
-```sh
-./gradlew assembleDebug
-./gradlew detekt lintDebug testDebugUnitTest
-```
-
-To publish a release, bump `versionCode` and `versionName` in `app/build.gradle.kts` and write the F-Droid and Google Play release notes in plain text, at most 500 characters, to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Then push a matching annotated version tag. Its message becomes the changelog of the GitHub release. The release workflow builds the signed APK and App Bundle, creates the GitHub release and updates the F-Droid repository.
-
-```sh
-git tag -a v1.1.0 -F changelog.md && git push origin v1.1.0
-```
 
 ## License
 

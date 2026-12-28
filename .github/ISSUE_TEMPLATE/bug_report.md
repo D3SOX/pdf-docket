@@ -7,26 +7,14 @@ assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What happens, and how can I reproduce it?**
+1. 
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**What did you expect instead?**
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
 
 **Screenshots**
-If applicable, add screenshots to help explain your problem.
+If they help. Please hide personal data and barcodes.
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. Pixel 6]
- - OS: [e.g. Android 14]
- - App Version [e.g. 4.0.0]
-
-**Additional context**
-Add any other context about the problem here.
+**Device, Android version and app version**
+e.g. Pixel 8, Android 16, PDF Docket 1.15.0 (shown under More options > About)
