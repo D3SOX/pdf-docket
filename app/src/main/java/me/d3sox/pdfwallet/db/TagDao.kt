@@ -13,6 +13,9 @@ interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE ASC")
     fun getAll(): Flow<List<Tag>>
 
+    @Query("SELECT id FROM tags WHERE name IN (:names)")
+    suspend fun ids(names: List<String>): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(tag: Tag): Long
 

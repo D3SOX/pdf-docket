@@ -124,7 +124,6 @@ class BackupRepository @Inject constructor(
         metadata.getJSONArray("tags").strings().forEach { name ->
             tagDao.insert(Tag(name = name, icon = tagIcons?.optString(name)?.takeIf { it.isNotEmpty() }))
         }
-        val tagIds = tagDao.getAll().first().associate { it.name to it.id }
 
         var restored = 0
         var position = (certificateDao.maxPosition() ?: -1) + 1
@@ -132,7 +131,7 @@ class BackupRepository @Inject constructor(
         // documents of the backup are recognized by their ids, so it may contain several with the same content
         val otherIds = certificateDao.ids() - documents.map { it.getString("id") }.toSet()
         documents.forEach { json ->
-            if (restore(zip, json, position, tagIds, otherIds)) {
+            if (restore(zip, json, position, otherIds)) {
                 // the ones on the home screen were greyed out when the document was deleted
                 val id = json.getString("id")
                 documentRepository.name(id)?.let { context.enableShortcut(id, it) }
@@ -152,7 +151,6 @@ class BackupRepository @Inject constructor(
         zip: ZipFile,
         json: JSONObject,
         position: Int,
-        tagIds: Map<String, Long>,
         otherIds: List<String>,
     ): Boolean {
         val id = json.getString("id")
@@ -162,7 +160,7 @@ class BackupRepository @Inject constructor(
         try {
             zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
             val isNew = documentRepository.findDuplicate(file, otherIds) == null
-            if (isNew) insert(id, json, position, tagIds) else file.delete()
+            if (isNew) insert(id, json, position) else file.delete()
             return isNew
         } catch (e: Exception) {
             // the file of a document that isn't in the app
@@ -171,7 +169,7 @@ class BackupRepository @Inject constructor(
         }
     }
 
-    private suspend fun insert(id: String, json: JSONObject, position: Int, tagIds: Map<String, Long>) {
+    private suspend fun insert(id: String, json: JSONObject, position: Int) {
         // a document restored without its tags would be skipped when restoring again
         database.withTransaction {
             certificateDao.insert(
@@ -194,9 +192,9 @@ class BackupRepository @Inject constructor(
                     chosenBarcodes = json.optJSONArray("chosenBarcodes")?.strings().orEmpty().joinToString("\n"),
                 )
             )
-            tagDao.insertCrossRefs(
-                json.getJSONArray("tags").strings().mapNotNull(tagIds::get).map { CertificateTagCrossRef(id, it) }
-            )
+            // without the ones that were deleted meanwhile
+            val tagIds = tagDao.ids(json.getJSONArray("tags").strings())
+            tagDao.insertCrossRefs(tagIds.map { CertificateTagCrossRef(id, it) })
         }
     }
 

@@ -67,8 +67,9 @@ fun AssignTagsDialog(
     onDismiss: () -> Unit,
 ) {
     var changes by rememberSaveable { mutableStateOf(emptyMap<Long, Boolean>()) }
-    // the names of tags created here, which get checked once they are in the list
-    var createdNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // the names of tags created here, which get checked once they are in the list.
+    // Not saved, a tag wouldn't be created anymore once the process was stopped
+    var createdNames by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(tags, createdNames) {
         val created = tags.filter { it.name in createdNames }
         if (created.isNotEmpty()) {
