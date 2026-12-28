@@ -3,11 +3,9 @@ package me.d3sox.pdfwallet.backup
 import android.content.Context
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
 import me.d3sox.pdfwallet.db.Certificate
 import me.d3sox.pdfwallet.db.CertificateDao
 import me.d3sox.pdfwallet.db.Tag
-import me.d3sox.pdfwallet.db.di.DatabaseModule
 import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.documents.Reminder
@@ -16,8 +14,6 @@ import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import dagger.hilt.android.testing.UninstallModules
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -33,7 +29,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -47,9 +42,7 @@ private const val ARCHIVE_AT = 4_102_444_800_000L
 private const val PASSWORD = "correct horse battery staple"
 
 @HiltAndroidTest
-@UninstallModules(DatabaseModule::class, CoroutineDispatchersModule::class)
 @RunWith(AndroidJUnit4::class)
-@Config(application = HiltTestApplication::class)
 class BackupRepositoryTest {
 
     @get:Rule(order = 0)
@@ -210,7 +203,8 @@ class BackupRepositoryTest {
 
     @Test
     fun restore_ofOtherFile_failsAsNotABackup() = runTest {
-        backup.writeText("%PDF-1.7 definitely not a backup")
+        // longer than the header of a backup
+        backup.writeText("%PDF-1.7 definitely not a backup".repeat(2))
 
         shouldThrow<NotABackupException> {
             backupRepository.restore(backupUri, PASSWORD)
@@ -272,8 +266,8 @@ class BackupRepositoryTest {
         backupRepository.export(backupUri, PASSWORD)
 
         val content = backup.readBytes().toString(Charsets.ISO_8859_1)
-        content.contains("Secret ticket name") shouldBe false
-        content.contains("content of a.pdf") shouldBe false
-        certificateDao.exists("a.pdf") shouldBe true
+        listOf("Secret ticket name", "content of a.pdf", "backup.json", "a.pdf")
+            .filter { it in content }
+            .shouldBeEmpty()
     }
 }

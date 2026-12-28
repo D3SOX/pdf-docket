@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package me.d3sox.pdfwallet.documents.tags
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -128,8 +125,7 @@ fun AssignTagsDialog(
     )
     if (showCreateDialog) {
         TagEditorDialog(
-            title = stringResource(R.string.add_tag_dialog_text),
-            takenNames = tags.map { it.name },
+            tags = tags,
             onConfirm = { name, icon ->
                 createdNames = createdNames + name
                 onCreateTag(name, icon)
@@ -159,7 +155,13 @@ fun ManageTagsDialog(
                     shapes = shapes,
                     colors = segmentedColorsWithoutSelection(),
                     verticalAlignment = Alignment.CenterVertically,
-                    leadingContent = { TagIconView(tag, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leadingContent = {
+                        Icon(
+                            painterResource(tag.iconDrawable),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     trailingContent = {
                         Row {
                             IconButton(onClick = { tagToEditId = tag.id }) {
@@ -188,20 +190,11 @@ fun ManageTagsDialog(
             AddTagButton { showCreateDialog = true }
         },
     )
-    if (showCreateDialog) {
-        TagEditorDialog(
-            title = stringResource(R.string.add_tag_dialog_text),
-            takenNames = tags.map { it.name },
-            onConfirm = onCreateTag,
-            onDismiss = { showCreateDialog = false },
-        )
-    }
+    if (showCreateDialog) TagEditorDialog(tags, onCreateTag, onDismiss = { showCreateDialog = false })
     tags.firstOrNull { it.id == tagToEditId }?.let { tag ->
         TagEditorDialog(
-            title = stringResource(R.string.edit_tag),
-            initialName = tag.name,
-            initialIcon = tag.tagIcon,
-            takenNames = tags.filter { it.id != tag.id }.map { it.name },
+            tags = tags,
+            tag = tag,
             onConfirm = { name, icon -> onEditTag(tag, name, icon) },
             onDismiss = { tagToEditId = null },
         )
@@ -242,8 +235,9 @@ private fun TagList(tags: List<Tag>, item: @Composable (Tag, ListItemShapes) -> 
 @Composable
 private fun TagLabel(tag: Tag) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TagIconView(
-            tag,
+        Icon(
+            painterResource(tag.iconDrawable),
+            contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(end = 8.dp)
@@ -261,22 +255,18 @@ private fun AddTagButton(onClick: () -> Unit) {
     }
 }
 
-/**
- * Asks for the name and the icon of a new or an existing tag, whose name can't be one of [takenNames].
- */
+/** Asks for the name and the icon of a new tag, or those of the existing [tag]. */
 @Composable
 private fun TagEditorDialog(
-    title: String,
-    takenNames: List<String>,
+    tags: List<Tag>,
     onConfirm: (String, TagIcon?) -> Unit,
     onDismiss: () -> Unit,
-    initialName: String = "",
-    initialIcon: TagIcon? = null,
+    tag: Tag? = null,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var icon by rememberSaveable { mutableStateOf(initialIcon) }
+    var name by rememberSaveable { mutableStateOf(tag?.name.orEmpty()) }
+    var icon by rememberSaveable { mutableStateOf(tag?.tagIcon) }
     // tag names are unique, the tag wouldn't be saved
-    val isTaken = name.trim() in takenNames
+    val isTaken = tags.any { it.id != tag?.id && it.name == name.trim() }
     val isValid = name.isNotBlank() && !isTaken
     val confirm = {
         if (isValid) {
@@ -286,7 +276,9 @@ private fun TagEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Text(stringResource(if (tag == null) R.string.add_tag_dialog_text else R.string.edit_tag))
+        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),

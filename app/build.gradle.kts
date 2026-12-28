@@ -25,8 +25,6 @@ android {
 
 dependencies {
     implementation(project(":barcode"))
-    implementation(project(":coroutines"))
-    implementation(project(":logger"))
     implementation(project(":pdfimporter"))
     implementation(project(":pdfrenderer"))
 

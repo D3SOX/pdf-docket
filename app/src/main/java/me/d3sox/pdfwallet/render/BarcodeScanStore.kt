@@ -52,23 +52,16 @@ class BarcodeScanStore @Inject constructor(
         dir.deleteRecursively()
         try {
             dir.mkdirs()
-            scan.found.forEachIndexed { position, barcode ->
+            val saved = scan.found.withIndex().all { (position, barcode) ->
                 File(dir, "$position.png").outputStream().use {
-                    if (!barcode.bitmap.compress(Bitmap.CompressFormat.PNG, 0, it)) {
-                        throw IOException("Couldn't save a barcode of $id")
-                    }
+                    barcode.bitmap.compress(Bitmap.CompressFormat.PNG, 0, it)
                 }
             }
             // written last and renamed into place, so an interrupted save is never loaded
             val index = File(dir, "$INDEX_FILE.tmp")
-            index.writeText(
-                (
-                    listOf(key(settingsKey), scan.pageCount.toString()) +
-                        scan.found.map { "${it.pageIndex} ${if (it.preferred) 1 else 0} ${it.key}" }
-                    )
-                    .joinToString("\n")
-            )
-            if (!index.renameTo(File(dir, INDEX_FILE))) throw IOException("Couldn't save the barcode scan of $id")
+            val barcodes = scan.found.map { "${it.pageIndex} ${if (it.preferred) 1 else 0} ${it.key}" }
+            index.writeText((listOf(key(settingsKey), scan.pageCount) + barcodes).joinToString("\n"))
+            if (!saved || !index.renameTo(File(dir, INDEX_FILE))) dir.deleteRecursively()
         } catch (_: IOException) {
             // e.g. a full disk, the document is then scanned again next time
             dir.deleteRecursively()

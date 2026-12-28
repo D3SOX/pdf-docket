@@ -10,7 +10,6 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
@@ -44,14 +43,13 @@ import java.time.ZoneOffset
  * Picks the day of a reminder, and optionally its time, which can't have passed.
  * [onConfirm] gets null if the reminder is removed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderDialog(reminder: Reminder?, onConfirm: (Reminder?) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = reminder?.date?.startMillis(ZoneOffset.UTC),
         selectableDates = TodayAndLater,
     )
-    // seconds of the day, LocalTime can't be saved
+    // saved as the seconds of the day
     var timeSeconds by rememberSaveable { mutableStateOf(reminder?.time?.toSecondOfDay()) }
     val time = timeSeconds?.let { LocalTime.ofSecondOfDay(it.toLong()) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
@@ -76,17 +74,7 @@ fun ReminderDialog(reminder: Reminder?, onConfirm: (Reminder?) -> Unit, onDismis
                 enabled = picked != null && !passed,
             ) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = {
-            Row {
-                if (reminder != null) {
-                    TextButton(onClick = {
-                        onConfirm(null)
-                        onDismiss()
-                    }) { Text(stringResource(R.string.remove)) }
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
+        dismissButton = { RemoveAndCancelButtons(reminder != null, onRemove = { onConfirm(null) }, onDismiss) },
     ) {
         DatePicker(
             state = state,
@@ -151,7 +139,6 @@ private fun TimeChip(time: LocalTime?, onClick: () -> Unit) {
 }
 
 /** [onConfirm] gets null if the time is removed. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderTimeDialog(time: LocalTime?, onConfirm: (LocalTime?) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -170,24 +157,26 @@ private fun ReminderTimeDialog(time: LocalTime?, onConfirm: (LocalTime?) -> Unit
                 onDismiss()
             }) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = {
-            Row {
-                if (time != null) {
-                    TextButton(onClick = {
-                        onConfirm(null)
-                        onDismiss()
-                    }) { Text(stringResource(R.string.remove)) }
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
+        dismissButton = { RemoveAndCancelButtons(time != null, onRemove = { onConfirm(null) }, onDismiss) },
     ) {
         TimePicker(state = state)
     }
 }
 
+@Composable
+internal fun RemoveAndCancelButtons(canRemove: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    Row {
+        if (canRemove) {
+            TextButton(onClick = {
+                onRemove()
+                onDismiss()
+            }) { Text(stringResource(R.string.remove)) }
+        }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
 /** Reminders can be today, if their time hasn't passed. */
-@OptIn(ExperimentalMaterial3Api::class)
 private object TodayAndLater : SelectableDates {
     // the date picker passes the start of the day in UTC
     override fun isSelectableDate(utcTimeMillis: Long) = localDate(utcTimeMillis, ZoneOffset.UTC) >= LocalDate.now()

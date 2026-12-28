@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = DocumentsViewModel.Factory::class)
 class DocumentsViewModel @AssistedInject constructor(
     @Assisted archive: Boolean,
-    private val filter: DocumentFilter,
+    val filter: DocumentFilter,
     private val settingsRepository: SettingsRepository,
     private val lockedRepo: AppLockedRepo,
     private val renderer: DocumentRenderer,
@@ -29,15 +29,7 @@ class DocumentsViewModel @AssistedInject constructor(
 
     /** null while loading */
     val documentList: StateFlow<DocumentList?> = filter.documentList(archive)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
-
-    val query: StateFlow<String?> = filter.query
-
-    fun onQueryChange(query: String?) = filter.setQuery(query)
-
-    fun onToggleTag(id: Long) = filter.toggleTag(id)
-
-    fun onClearFilters() = filter.clear()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), null)
 
     fun onSortOrderSelected(sortOrder: SortOrder) = viewModelScope.launch {
         settingsRepository.update { it.copy(sortOrder = sortOrder) }
@@ -63,9 +55,5 @@ class DocumentsViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(archive: Boolean): DocumentsViewModel
-    }
-
-    private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
     }
 }

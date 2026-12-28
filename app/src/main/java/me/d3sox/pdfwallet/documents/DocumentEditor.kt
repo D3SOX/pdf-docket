@@ -10,9 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Document and tag modifications, shared by the list and the detail screen.
- */
+/** Document and tag modifications, which finish even when the screen that made them is closed. */
 @Suppress("TooManyFunctions")
 class DocumentEditor @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -27,7 +25,6 @@ class DocumentEditor @Inject constructor(
 
     fun setNote(id: String, note: String) = scope.launch { repository.setNote(id, note) }
 
-    /** empty to show the preferred barcodes */
     fun chooseBarcodes(id: String, keys: Set<String>) = scope.launch { repository.chooseBarcodes(id, keys) }
 
     /** [id] of the document for the Quick Settings tile, or null for none */
@@ -49,8 +46,9 @@ class DocumentEditor @Inject constructor(
     /** [archiveAt] in epoch millis, or null to keep the document */
     fun setArchiveAt(id: String, archiveAt: Long?) = scope.launch { repository.setArchiveAt(id, archiveAt) }
 
-    /** null to remove it */
     fun setReminder(id: String, reminder: Reminder?) = scope.launch { repository.setReminder(id, reminder) }
+
+    fun savePosition(id: String, barcode: Int, page: Int) = scope.launch { repository.savePosition(id, barcode, page) }
 
     fun updateTags(ids: List<String>, addedTagIds: Set<Long>, removedTagIds: Set<Long>) = scope.launch {
         repository.updateTags(ids, addedTagIds, removedTagIds)

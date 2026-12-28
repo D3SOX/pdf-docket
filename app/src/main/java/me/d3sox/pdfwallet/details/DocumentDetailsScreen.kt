@@ -2,6 +2,7 @@
 
 package me.d3sox.pdfwallet.details
 
+import android.graphics.Bitmap
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,7 +22,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,7 +87,6 @@ private val invertColorFilter = ColorFilter.colorMatrix(
     )
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentDetailsScreen(
     vm: DocumentDetailsViewModel,
@@ -101,10 +100,10 @@ fun DocumentDetailsScreen(
 ) {
     FullBrightness(settings.fullBrightness)
 
-    val list by vm.documentList.collectAsStateWithLifecycle()
+    val list = vm.documentList.collectAsStateWithLifecycle().value ?: return
     // saved instead of the pager's position, which can belong to another document once the filters are gone
     var shownId by rememberSaveable { mutableStateOf(vm.initialDocumentId) }
-    val documents = list?.around(shownId, requestedDocumentId) ?: return
+    val documents = list.around(shownId, requestedDocumentId)
     if (documents.isEmpty()) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -141,11 +140,7 @@ fun DocumentDetailsScreen(
     // only what the scans found, the scans themselves are cached by the renderer
     val scanned = remember { mutableStateMapOf<String, ScanSummary>() }
     var showPdf by rememberSaveable { mutableStateOf(false) }
-    val viewMode = when {
-        settings.splitScreen -> ViewMode.BOTH
-        showPdf -> ViewMode.PDF
-        else -> ViewMode.BARCODE
-    }
+    val viewMode = settings.viewMode(showPdf)
     var dialog by rememberSaveable(stateSaver = DocumentDialog.Saver) { mutableStateOf<DocumentDialog?>(null) }
     // the id of the document whose barcodes are being chosen
     var choosingBarcodesOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -190,12 +185,10 @@ fun DocumentDetailsScreen(
                         document = current,
                         editor = vm.editor,
                         settings = settings,
-                        actions = DetailsMenuActions(
-                            onToggleHalfSizeBarcodes = vm::onToggleHalfSizeBarcodes,
-                            onDialog = { dialog = it },
-                            onChooseBarcodes = { choosingBarcodesOf = current.id }
-                                .takeIf { scanned[current.id]?.hasChoice == true },
-                        ),
+                        onToggleHalfSizeBarcodes = vm::onToggleHalfSizeBarcodes,
+                        onDialog = { dialog = it },
+                        onChooseBarcodes = { choosingBarcodesOf = current.id }
+                            .takeIf { scanned[current.id]?.hasChoice == true },
                     )
                 },
             )
@@ -203,8 +196,11 @@ fun DocumentDetailsScreen(
         snackbarHost = { SnackbarHost(LocalSnackbarHostState.current) },
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        Box(
-            Modifier
+        // documents are swiped vertically, their pages and barcodes horizontally
+        VerticalPager(
+            state = pagerState,
+            key = { pagerDocuments[it].id },
+            modifier = Modifier
                 // each document reaches below the navigation bar, where its view mode bar ends
                 .padding(
                     start = innerPadding.calculateStartPadding(layoutDirection),
@@ -213,78 +209,58 @@ fun DocumentDetailsScreen(
                 )
                 .fillMaxSize()
                 // e.g. while queuing at a gate
-                .keepScreenOn()
-        ) {
-            // documents are swiped vertically, their pages and barcodes horizontally
-            VerticalPager(
-                state = pagerState,
-                key = { pagerDocuments[it].id },
-                modifier = Modifier.fillMaxSize(),
-            ) { index ->
-                val document = pagerDocuments[index]
-                DocumentPage(
-                    document = document,
-                    viewMode = viewMode,
-                    settings = settings,
-                    invertColors = isDarkTheme && settings.invertPdfColors,
-                    vm = vm,
-                    onScanned = { scanned[document.id] = ScanSummary(it.barcodes.isNotEmpty(), it.hasChoice) },
-                    onViewModeSelect = onViewModeSelect.takeIf { settings.showViewModeBar },
-                )
-            }
+                .keepScreenOn(),
+        ) { index ->
+            val document = pagerDocuments[index]
+            DocumentPage(
+                document = document,
+                viewMode = viewMode,
+                settings = settings,
+                invertColors = isDarkTheme && settings.invertPdfColors,
+                vm = vm,
+                onScanned = { scanned[document.id] = ScanSummary(it.barcodes.isNotEmpty(), it.hasChoice) },
+                onViewModeSelect = onViewModeSelect.takeIf { settings.showViewModeBar },
+            )
         }
     }
 
     DocumentDialogHost(
         dialog = dialog,
-        documents = list?.all.orEmpty(),
-        tags = list?.tags.orEmpty(),
+        documents = list.all,
+        tags = list.tags,
         editor = vm.editor,
         onDismiss = { dialog = null },
     )
-    ChooseBarcodesDialogHost(
-        document = list?.all?.firstOrNull { it.id == choosingBarcodesOf },
-        settings = settings,
-        vm = vm,
-        onDismiss = { choosingBarcodesOf = null },
-    )
+    // closes once the document is deleted
+    list.all.firstOrNull { it.id == choosingBarcodesOf }?.let { document ->
+        ChooseBarcodesDialog(
+            load = { vm.scanBarcodes(document.id, settings, document.chosenBarcodes).lastOrNull() },
+            onConfirm = { vm.editor.chooseBarcodes(document.id, it) },
+            onDismiss = { choosingBarcodesOf = null },
+        )
+    }
 }
 
-/** Closes once the [document] is deleted */
-@Composable
-private fun ChooseBarcodesDialogHost(
-    document: Document?,
-    settings: AppSettings,
-    vm: DocumentDetailsViewModel,
-    onDismiss: () -> Unit,
-) {
-    document ?: return
-    ChooseBarcodesDialog(
-        load = { vm.scanBarcodes(document.id, settings, document.chosenBarcodes).lastOrNull() },
-        onConfirm = { vm.editor.chooseBarcodes(document.id, it) },
-        onDismiss = onDismiss,
-    )
+private fun AppSettings.viewMode(showPdf: Boolean) = when {
+    splitScreen -> ViewMode.BOTH
+    showPdf -> ViewMode.PDF
+    else -> ViewMode.BARCODE
 }
 
 private data class ScanSummary(val hasBarcodes: Boolean, val hasChoice: Boolean)
-
-private class DetailsMenuActions(
-    val onToggleHalfSizeBarcodes: () -> Unit,
-    val onDialog: (DocumentDialog) -> Unit,
-    /** null if there's no other barcode to choose */
-    val onChooseBarcodes: (() -> Unit)?,
-)
 
 @Composable
 private fun DetailsOverflowMenu(
     document: Document,
     editor: DocumentEditor,
     settings: AppSettings,
-    actions: DetailsMenuActions,
+    onToggleHalfSizeBarcodes: () -> Unit,
+    onDialog: (DocumentDialog) -> Unit,
+    /** null if there's no other barcode to choose */
+    onChooseBarcodes: (() -> Unit)?,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
-    val onDismiss = { expanded = false }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
@@ -294,28 +270,26 @@ private fun DetailsOverflowMenu(
             editor = editor,
             isInQuickSettings = document.id == settings.quickSettingsDocumentId,
             expanded = expanded,
-            onDismiss = onDismiss,
-            onDialog = actions.onDialog,
+            onDismiss = { expanded = false },
+            onDialog = onDialog,
             // next to the menu
             showShare = false,
         ) {
             group {
-                actions.onChooseBarcodes?.let {
-                    action(R.string.choose_barcodes, R.drawable.qr_code_24, onDismiss, it)
-                }
+                onChooseBarcodes?.let { action(R.string.choose_barcodes, R.drawable.qr_code_24, it) }
                 checkable(
                     text = { stringResource(R.string.preference_half_size_barcodes) },
                     checked = settings.halfSizeBarcodes,
-                    onCheckedChange = { actions.onToggleHalfSizeBarcodes() },
+                    onCheckedChange = { onToggleHalfSizeBarcodes() },
                     icon = { painterResource(R.drawable.barcode_reader_24px) },
                 )
             }
             group {
                 if (activity?.isPinned == true) {
-                    action(R.string.unpin_app, R.drawable.keep_off_24px, onDismiss, activity::stopLockTask)
+                    action(R.string.unpin_app, R.drawable.keep_off_24px, activity::stopLockTask)
                 } else if (activity != null) {
                     // the system asks to confirm and explains how to unpin
-                    action(R.string.pin_app, R.drawable.keep_24px, onDismiss, activity::startLockTask)
+                    action(R.string.pin_app, R.drawable.keep_24px, activity::startLockTask)
                 }
             }
         }
@@ -327,7 +301,6 @@ private fun DetailsOverflowMenu(
  * barcodes doesn't resize the pager. Without [onViewModeSelect], the bar is hidden.
  */
 @Composable
-@Suppress("LongParameterList")
 private fun DocumentPage(
     document: Document,
     viewMode: ViewMode,
@@ -384,7 +357,6 @@ private data class StartPosition(val barcode: Int, val page: Int, val restored: 
 private fun BarcodeScan.hasBarcodeFor(start: StartPosition) = complete || barcodes.size > start.barcode
 
 @Composable
-@Suppress("LongParameterList")
 private fun DocumentPages(
     document: Document,
     scan: () -> BarcodeScan,
@@ -418,18 +390,16 @@ private fun DocumentPages(
     }
 
     val result = scan()
-    val indicator = when {
-        settings.showPageNumbers -> PageIndicatorStyle.NUMBERED_DOTS
-        else -> PageIndicatorStyle.DOTS
-    }
+    val halfSize = settings.halfSizeBarcodes
     // the keys of the barcodes that are turned by 90°
     val rotated = remember { mutableStateMapOf<String, Boolean>() }
     val barcodes = @Composable {
-        BarcodesPager(result, barcodePager, indicator, settings.halfSizeBarcodes, rotated)
+        BarcodesPager(result, barcodePager, settings.showPageNumbers, halfSize, rotated)
     }
-    val pdf = @Composable { PdfPager(document.id, pdfPager, indicator, invertColors, settings.fillPdfWidth, vm) }
+    val pdf = @Composable {
+        PdfPager(document.id, pdfPager, settings.showPageNumbers, invertColors, settings.fillPdfWidth, vm)
+    }
     val indicatorHeight = if (result.barcodes.size > 1) pageIndicatorHeight() else 0.dp
-    val halfSize = settings.halfSizeBarcodes
     val aspectRatios = {
         scan().barcodes.map { barcode -> barcode.aspectRatio(rotated[barcode.key] == true) }
     }
@@ -460,13 +430,13 @@ private fun DocumentPages(
 private fun BarcodesPager(
     scan: BarcodeScan,
     state: PagerState,
-    indicator: PageIndicatorStyle,
+    numbered: Boolean,
     halfSize: Boolean,
     rotated: MutableMap<String, Boolean>,
 ) {
     PagesPager(
         state = state,
-        indicator = indicator,
+        numbered = numbered,
         pageLabel = {
             if (scan.hasSeveralBarcodesPerPage) {
                 stringResource(R.string.barcode_position, it + 1, scan.barcodes.size)
@@ -483,18 +453,17 @@ private fun BarcodesPager(
 }
 
 @Composable
-@Suppress("LongParameterList")
 private fun PdfPager(
     documentId: String,
     state: PagerState,
-    indicator: PageIndicatorStyle,
+    numbered: Boolean,
     invertColors: Boolean,
     fillWidth: Boolean,
     vm: DocumentDetailsViewModel,
 ) {
     PagesPager(
         state = state,
-        indicator = indicator,
+        numbered = numbered,
         pageLabel = { stringResource(R.string.page_position, it + 1, state.pageCount) },
     ) { pageIndex ->
         PdfPageView(
@@ -510,7 +479,7 @@ private fun PdfPager(
 @Composable
 private fun PagesPager(
     state: PagerState,
-    indicator: PageIndicatorStyle,
+    numbered: Boolean,
     pageLabel: @Composable (Int) -> String,
     page: @Composable (Int) -> Unit,
 ) {
@@ -529,7 +498,7 @@ private fun PagesPager(
                 current = current,
                 count = state.pageCount,
                 label = pageLabel(current),
-                numbered = indicator == PageIndicatorStyle.NUMBERED_DOTS,
+                numbered = numbered,
                 onSelect = { scope.launch { state.animateScrollToPage(it) } },
             )
         }
@@ -538,7 +507,7 @@ private fun PagesPager(
 
 @Composable
 private fun PdfPageView(
-    load: suspend () -> android.graphics.Bitmap?,
+    load: suspend () -> Bitmap?,
     key: String,
     description: String,
     invertColors: Boolean,

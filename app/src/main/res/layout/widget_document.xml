@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="@dimen/widget_padding">
 
-    <!-- the first barcode, or the first page without one, or the icon while the app is locked -->
+    <!-- only one of the three images is shown: the first barcode, the first page without one, or an icon, e.g. with the app lock -->
     <ImageView
         android:id="@+id/widget_barcode"
         android:layout_width="match_parent"

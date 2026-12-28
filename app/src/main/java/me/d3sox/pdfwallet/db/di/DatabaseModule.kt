@@ -11,26 +11,16 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-
     @Singleton
     @Provides
-    fun provideCertificateDao(appDatabase: AppDatabase): CertificateDao {
-        return appDatabase.certificateDao()
-    }
+    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase = AppDatabase.build(context)
 
-    @Singleton
     @Provides
-    fun provideTagDao(appDatabase: AppDatabase): TagDao {
-        return appDatabase.tagDao()
-    }
+    fun provideCertificateDao(database: AppDatabase): CertificateDao = database.certificateDao()
 
-    @Singleton
     @Provides
-    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
-        return AppDatabase.build(context)
-    }
+    fun provideTagDao(database: AppDatabase): TagDao = database.tagDao()
 }

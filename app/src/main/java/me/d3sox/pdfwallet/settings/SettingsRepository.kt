@@ -97,8 +97,8 @@ class SettingsRepository @Inject constructor(
 
     @Suppress("LongMethod")
     private fun MutablePreferences.write(old: AppSettings, new: AppSettings) {
-        fun <T> write(key: Preferences.Key<T>, value: (AppSettings) -> T) {
-            if (value(new) != value(old)) this[key] = value(new)
+        fun <T> write(key: Preferences.Key<T>, value: (AppSettings) -> T?) {
+            if (value(new) != value(old)) value(new)?.let { this[key] = it } ?: remove(key)
         }
         fun writeEnum(key: Preferences.Key<String>, value: (AppSettings) -> Enum<*>) = write(key) { value(it).name }
 
@@ -107,7 +107,7 @@ class SettingsRepository @Inject constructor(
         writeEnum(Keys.barcodeSearchMode) { it.barcodeSearchMode }
         write(Keys.halfSizeBarcodes) { it.halfSizeBarcodes }
         write(Keys.splitScreen) { it.splitScreen }
-        writeOrRemove(Keys.splitFraction, old.splitFraction, new.splitFraction)
+        write(Keys.splitFraction) { it.splitFraction }
         write(Keys.showViewModeBar) { it.showViewModeBar }
         write(Keys.syncPages) { it.syncPages }
         write(Keys.reopenAtLastPosition) { it.reopenAtLastPosition }
@@ -125,13 +125,9 @@ class SettingsRepository @Inject constructor(
         writeEnum(Keys.tagFilterMode) { it.tagFilterMode }
         writeEnum(Keys.documentLayout) { it.documentLayout }
         write(Keys.deleteImportedFiles) { it.deleteImportedFiles }
-        writeOrRemove(Keys.quickSettingsDocumentId, old.quickSettingsDocumentId, new.quickSettingsDocumentId)
-    }
-
-    private fun <T> MutablePreferences.writeOrRemove(key: Preferences.Key<T>, old: T?, new: T?) {
-        if (new != old) new?.let { this[key] = it } ?: remove(key)
+        write(Keys.quickSettingsDocumentId) { it.quickSettingsDocumentId }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(value: String?, default: T): T =
-        enumValues<T>().firstOrNull { it.name.equals(value, ignoreCase = true) } ?: default
+        enumValues<T>().firstOrNull { it.name == value } ?: default
 }

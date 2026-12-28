@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
 import me.d3sox.pdfwallet.db.AppDatabase
 import me.d3sox.pdfwallet.db.Certificate
 import me.d3sox.pdfwallet.db.CertificateDao
@@ -15,7 +14,7 @@ import me.d3sox.pdfwallet.documents.Document
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.documents.enableShortcut
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -41,14 +40,13 @@ private const val DOCUMENTS_DIRECTORY = "documents/"
 private val DOCUMENT_ID = Regex("[0-9a-f-]+\\.pdf")
 
 /**
- * Backups are encrypted ZIP files with the PDFs and a JSON file with their names, import dates, tags,
- * whether and when they get archived, notes and reminders, listed in the manual sort order.
+ * Backups are encrypted ZIP files with the PDFs and a JSON file with everything the app stores about them,
+ * listed in the manual sort order.
  * Tag icons are stored separately, so older versions can still restore newer backups.
  */
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
     private val documentRepository: DocumentRepository,
     private val database: AppDatabase,
     private val certificateDao: CertificateDao,
@@ -57,7 +55,7 @@ class BackupRepository @Inject constructor(
 
     private val restores = Mutex()
 
-    suspend fun export(uri: Uri, password: String): Unit = withContext(dispatcher) {
+    suspend fun export(uri: Uri, password: String): Unit = withContext(Dispatchers.IO) {
         // e.g. a file that was deleted outside of the app, which would otherwise fail the whole backup
         val documents = documentRepository.documents.first().filter { documentRepository.file(it.id).exists() }
         val tags = documentRepository.tags.first()
@@ -97,7 +95,7 @@ class BackupRepository @Inject constructor(
     suspend fun restore(uri: Uri, password: String): Int = restores.withLock { decryptAndRestore(uri, password) }
 
     // opening a document from outside closes the settings, which would otherwise stop halfway
-    private suspend fun decryptAndRestore(uri: Uri, password: String): Int = withContext(dispatcher + NonCancellable) {
+    private suspend fun decryptAndRestore(uri: Uri, password: String) = withContext(Dispatchers.IO + NonCancellable) {
         // it would delete the files restored meanwhile
         documentRepository.deleteOrphanedFiles()
         // the content can only be trusted once it was decrypted completely

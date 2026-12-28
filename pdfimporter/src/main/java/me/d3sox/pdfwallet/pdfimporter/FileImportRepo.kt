@@ -1,48 +1,37 @@
 package me.d3sox.pdfwallet.pdfimporter
 
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.IoDispatcher
+import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.io.FileOutputStream
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
-internal interface FileImportRepo {
-    suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate
-    fun deleteFile(fileName: String)
-    suspend fun deleteSource(uri: Uri): Boolean
-    fun getFile(fileName: String): File
-}
+internal class FileImportRepo @Inject constructor(@ApplicationContext private val context: Context) {
 
-internal class FileImportRepoImpl @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val documentNameRepo: DocumentNameRepo,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher
-) : FileImportRepo {
+    suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            getFile(fileName).outputStream().use(input::copyTo)
+        }
+        PendingCertificate(fileName = fileName, documentName = documentName(uri))
+    }
 
-    override suspend fun copyToApp(uri: Uri, fileName: String): PendingCertificate = withContext(dispatcher) {
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            FileOutputStream(getFile(fileName)).use { outputStream ->
-                inputStream.copyTo(outputStream)
+    /** The file name without the extension, empty if it's unknown */
+    private fun documentName(uri: Uri): String {
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                cursor.takeIf { it.moveToFirst() }?.getString(0)
             }
-        }
-        PendingCertificate(fileName = fileName, documentName = documentNameRepo.getDocumentName(uri))
+        }.getOrNull().orEmpty()
+        return if (name.endsWith(".pdf", ignoreCase = true)) name.dropLast(".pdf".length) else name
     }
 
-    override fun deleteFile(fileName: String) {
-        getFile(fileName).delete()
-    }
-
-    override suspend fun deleteSource(uri: Uri): Boolean = withContext(dispatcher) {
+    suspend fun deleteSource(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         // a document shared back to this app is the app's own copy
-        if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority == "${context.packageName}.pdffileprovider") {
-            return@withContext false
-        }
+        if (uri.authority == "${context.packageName}.pdffileprovider") return@withContext false
         // e.g. the app that shared the file only granted read access
         runCatching {
             if (DocumentsContract.isDocumentUri(context, uri)) {
@@ -53,7 +42,5 @@ internal class FileImportRepoImpl @Inject constructor(
         }.getOrDefault(false)
     }
 
-    override fun getFile(fileName: String): File {
-        return File(context.filesDir, fileName)
-    }
+    fun getFile(fileName: String): File = File(context.filesDir, fileName)
 }

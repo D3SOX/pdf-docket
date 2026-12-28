@@ -21,8 +21,6 @@ rootProject.name = "pdfwallet"
 
 include(":app")
 include(":barcode")
-include(":coroutines")
-include(":logger")
 include(":pdfdecryptor")
 include(":pdfimporter")
 include(":pdfrenderer")

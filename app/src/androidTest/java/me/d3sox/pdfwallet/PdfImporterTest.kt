@@ -2,6 +2,7 @@ package me.d3sox.pdfwallet
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.d3sox.pdfwallet.pdfimporter.PdfImportResult
@@ -44,9 +45,9 @@ class PdfImporterTest {
     }
 
     private fun source(name: String, write: (File) -> Unit): Uri {
-        val file = File(context.cacheDir, name).also(write)
+        val file = File(context.filesDir, name).also(write)
         createdFiles += file
-        return Uri.fromFile(file)
+        return FileProvider.getUriForFile(context, "${context.packageName}.pdffileprovider", file)
     }
 
     private fun asset(name: String): Uri = source(name) { file ->

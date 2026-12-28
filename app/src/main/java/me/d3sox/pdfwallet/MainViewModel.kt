@@ -130,11 +130,11 @@ class MainViewModel @Inject constructor(
                 if (pdfImporter.deleteSourceFile(uri)) deleted++ else notDeleted++
             }
         }
-        val imported = results.filterIsInstance<ImportResult.Imported>().map { it.id }
-        val duplicates = results.filterIsInstance<ImportResult.Duplicate>().map { it.existingId }
+        val stored = results.filterIsInstance<ImportResult.Stored>()
+        val (duplicates, imported) = stored.partition { it.isDuplicate }
         // not suspending, so files selected meanwhile can't end up in the queue of a finished job
         // a single file opens its document, even if it was already imported
-        val event = (imported + duplicates).distinct().singleOrNull()
+        val event = stored.map { it.id }.distinct().singleOrNull()
             ?.let { MainEvent.OpenDocument(it, archived = false) }
             ?: imported.takeIf { it.isNotEmpty() }?.let { MainEvent.DocumentsImported(it.size) }
         if (event != null) {
@@ -150,24 +150,16 @@ class MainViewModel @Inject constructor(
     }
 
     private sealed interface ImportResult {
-        /** the document is in the app */
-        sealed interface Stored : ImportResult {
-            /** the app only keeps a copy without the password */
-            val decrypted: Boolean
-        }
         /** the file was opened, but isn't a document yet */
         data class Opened(val decrypted: Boolean) : ImportResult
 
-        data class Imported(val id: String, override val decrypted: Boolean) : Stored
-        data class Duplicate(val existingId: String, override val decrypted: Boolean) : Stored
+        /** the document is in the app, which only keeps a copy without the password if it was [decrypted] */
+        data class Stored(val id: String, val isDuplicate: Boolean, val decrypted: Boolean) : ImportResult
         data object Failed : ImportResult
         /** e.g. the password dialog was dismissed */
         data object Skipped : ImportResult
     }
 
-    /**
-     * Imports a single file, asking for its password if needed.
-     */
     @Suppress("ReturnCount")
     private suspend fun importFile(uri: Uri): ImportResult {
         // files are only imported once the app is unlocked
@@ -188,9 +180,8 @@ class MainViewModel @Inject constructor(
             pdfImporter.deletePendingFile(pending)
             return result
         }
-        return documentRepository.add(pending)
-            ?.let { ImportResult.Duplicate(it, result.decrypted) }
-            ?: ImportResult.Imported(pending.fileName, result.decrypted)
+        val duplicate = documentRepository.add(pending)
+        return ImportResult.Stored(duplicate ?: pending.fileName, isDuplicate = duplicate != null, result.decrypted)
     }
 
     /** Asks for the password until the file opens. */

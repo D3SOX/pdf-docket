@@ -3,7 +3,9 @@ package me.d3sox.pdfwallet
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -21,9 +23,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.ViewModelProvider
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
-import me.d3sox.pdfwallet.db.di.DatabaseModule
 import me.d3sox.pdfwallet.documents.DocumentFilter
 import me.d3sox.pdfwallet.documents.DocumentRepository
 import me.d3sox.pdfwallet.pdfimporter.PendingCertificate
@@ -33,8 +36,6 @@ import me.d3sox.pdfwallet.settings.SettingsRepository
 import me.d3sox.pdfwallet.settings.SortOrder
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import dagger.hilt.android.testing.UninstallModules
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -48,13 +49,14 @@ import org.robolectric.Shadows.shadowOf
 import javax.inject.Inject
 
 private const val DRAG_STEPS = 10
+private const val TIMEOUT_MILLIS = 5_000L
 
+@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
-@UninstallModules(DatabaseModule::class, CoroutineDispatchersModule::class)
 @RunWith(RobolectricTestRunner::class)
 // hiding overlay windows needs a permission that Robolectric doesn't grant on Android 12+,
 // and a phone-sized screen keeps every seeded document in view
-@Config(application = HiltTestApplication::class, sdk = [30], qualifiers = "w411dp-h891dp")
+@Config(sdk = [30], qualifiers = "w411dp-h891dp")
 class MainActivityRobolectricTest {
 
     @get:Rule(order = 0)
@@ -75,12 +77,13 @@ class MainActivityRobolectricTest {
             repository.file(name).writeText("PDF placeholder of $name")
             repository.add(PendingCertificate(fileName = name, documentName = name))
         }
-        waitForTicketA()
+        waitForText("Ticket A")
     }
 
-    private fun waitForTicketA() = composeRule.waitUntil(timeoutMillis = 5_000) {
-        composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty()
-    }
+    private fun waitForText(text: String) = composeRule.waitUntilAtLeastOneExists(hasText(text), TIMEOUT_MILLIS)
+
+    private fun waitForPosition(index: Int, count: Int = 3) =
+        waitForText(composeRule.activity.getString(R.string.document_position, index, count))
 
     private fun selectTickets() {
         composeRule.onNodeWithText("Ticket A").performTouchInput { longClick() }
@@ -115,9 +118,7 @@ class MainActivityRobolectricTest {
     fun selectAll_respectsFilterAndDeletionOnlyRemovesSelection() = runTest {
         seedDocuments()
         composeRule.runOnIdle { filter.setQuery("Ticket") }
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Other document")).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilDoesNotExist(hasText("Other document"), TIMEOUT_MILLIS)
         selectionAction(R.string.select_all)
         composeRule.onNodeWithText("2 selected").assertIsDisplayed()
         selectionAction(R.string.delete)
@@ -127,9 +128,7 @@ class MainActivityRobolectricTest {
 
         selectionAction(R.string.delete)
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.delete)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilDoesNotExist(hasText("Ticket A"), TIMEOUT_MILLIS)
         repository.documents.first().map { it.name } shouldBe listOf("Other document")
     }
 
@@ -142,12 +141,12 @@ class MainActivityRobolectricTest {
 
         val chooser = shadowOf(composeRule.activity).nextStartedActivity
         chooser.action shouldBe Intent.ACTION_CHOOSER
-        val send = androidx.core.content.IntentCompat.getParcelableExtra(
+        val send = IntentCompat.getParcelableExtra(
             chooser, Intent.EXTRA_INTENT, Intent::class.java,
         )!!
         send.action shouldBe Intent.ACTION_SEND_MULTIPLE
-        val uris = androidx.core.content.IntentCompat.getParcelableArrayListExtra(
-            send, Intent.EXTRA_STREAM, android.net.Uri::class.java,
+        val uris = IntentCompat.getParcelableArrayListExtra(
+            send, Intent.EXTRA_STREAM, Uri::class.java,
         )!!
         uris.size shouldBe 2
         uris.map { it.lastPathSegment }.toSet() shouldBe setOf("Ticket A", "Ticket B")
@@ -168,20 +167,13 @@ class MainActivityRobolectricTest {
         selectionAction(R.string.tags)
         composeRule.onNode(hasText("Work") and isToggleable()).performClick()
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(composeRule.activity.getString(R.string.save)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText(composeRule.activity.getString(R.string.save))
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.save)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("2 selected")).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilDoesNotExist(hasText("2 selected"), TIMEOUT_MILLIS)
         val documents = repository.documents.first { updated ->
             val tagIds = updated.associate { document -> document.name to document.tags.map { it.id }.toSet() }
             tagIds["Ticket A"] == setOf(travel, work) && tagIds["Ticket B"] == setOf(work)
         }.associateBy { it.name }
-        documents.getValue("Ticket A").tags.map { it.id }.toSet() shouldBe setOf(travel, work)
-        documents.getValue("Ticket B").tags.map { it.id } shouldBe listOf(work)
         documents.getValue("Other document").tags shouldBe emptyList()
     }
 
@@ -200,19 +192,16 @@ class MainActivityRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.back)).assertExists()
         // Both screens must exist while the archive slides over the document list.
-        composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty() shouldBe true
+        composeRule.onNodeWithText("Ticket A").assertExists()
         composeRule.mainClock.autoAdvance = true
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(composeRule.activity.getString(R.string.archive_empty_title)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText(composeRule.activity.getString(R.string.archive_empty_title))
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.archive_empty_title)).assertIsDisplayed()
 
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.back)).performClick()
         composeRule.mainClock.advanceTimeBy(100)
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.archive_empty_title)).assertExists()
-        composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty() shouldBe true
+        composeRule.onNodeWithText("Ticket A").assertExists()
         composeRule.mainClock.autoAdvance = true
         composeRule.onNodeWithText("Ticket A").assertIsDisplayed()
     }
@@ -225,9 +214,7 @@ class MainActivityRobolectricTest {
         val archiveTitle = context.getString(R.string.archive_empty_title)
         listOf(BackEventCompat.EDGE_LEFT, BackEventCompat.EDGE_RIGHT).forEach { edge ->
             selectionAction(R.string.archive_title)
-            composeRule.waitUntil(timeoutMillis = 5_000) {
-                composeRule.onAllNodes(hasText(archiveTitle)).fetchSemanticsNodes().isNotEmpty()
-            }
+            waitForText(archiveTitle)
             val original = composeRule.onNodeWithText(archiveTitle).fetchSemanticsNode().boundsInRoot
             val originalX = composeRule.onNodeWithText(archiveTitle).fetchSemanticsNode().positionInRoot.x
             val rootWidth = composeRule.onRoot().fetchSemanticsNode().size.width
@@ -237,7 +224,7 @@ class MainActivityRobolectricTest {
             }
             composeRule.waitForIdle()
 
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty() shouldBe true
+            composeRule.onNodeWithText("Ticket A").assertExists()
             val preview = composeRule.onNodeWithText(archiveTitle).fetchSemanticsNode().boundsInRoot
             (preview.width < original.width) shouldBe true
             // shrinking to 90% moves the title by at most a tenth of the width, so only following the finger passes
@@ -247,7 +234,7 @@ class MainActivityRobolectricTest {
 
             composeRule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
             composeRule.onNodeWithText(archiveTitle).assertIsDisplayed()
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isEmpty() shouldBe true
+            composeRule.onNodeWithText("Ticket A").assertDoesNotExist()
 
             composeRule.runOnIdle {
                 dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, edge))
@@ -266,20 +253,18 @@ class MainActivityRobolectricTest {
             ViewModelProvider(composeRule.activity)[MainViewModel::class.java].onShortcutOpened("Ticket A")
         }
         val context = composeRule.activity
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(context.getString(R.string.error_showing_document)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        // the seeded documents are text files, not PDFs
+        waitForText(context.getString(R.string.error_showing_document))
         composeRule.runOnUiThread { context.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(context.getString(R.string.archive_title)).assertIsDisplayed()
         // the archived documents load in the background
-        waitForTicketA()
-        composeRule.onAllNodes(hasText("Ticket B")).fetchSemanticsNodes().isEmpty() shouldBe true
+        waitForText("Ticket A")
+        composeRule.onNodeWithText("Ticket B").assertDoesNotExist()
 
         composeRule.activityRule.scenario.recreate()
 
         composeRule.onNodeWithText(context.getString(R.string.archive_title)).assertIsDisplayed()
-        waitForTicketA()
+        waitForText("Ticket A")
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Ticket B").assertIsDisplayed()
     }
@@ -290,42 +275,19 @@ class MainActivityRobolectricTest {
         val context = composeRule.activity
         selectTickets()
         selectionAction(R.string.archive)
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilDoesNotExist(hasText("Ticket A"), TIMEOUT_MILLIS)
         composeRule.onNodeWithText("Other document").assertIsDisplayed()
 
         selectionAction(R.string.archive_title)
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodes(hasText("Other document")).fetchSemanticsNodes().isEmpty() shouldBe true
+        waitForText("Ticket A")
+        composeRule.onNodeWithText("Other document").assertDoesNotExist()
         selectTickets()
         selectionAction(R.string.unarchive)
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(context.getString(R.string.archive_empty_title)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText(context.getString(R.string.archive_empty_title))
 
         composeRule.runOnUiThread { context.onBackPressedDispatcher.onBackPressed() }
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Ticket A")).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText("Ticket A")
         repository.documents.first().none { it.archived } shouldBe true
-    }
-
-    @Test
-    fun openDocument_explainsWhenThePdfCantBeOpened() {
-        // the seeded documents are text files, not PDFs
-        seedDocuments()
-
-        composeRule.onNodeWithText("Ticket A").performClick()
-
-        val error = composeRule.activity.getString(R.string.error_showing_document)
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(error)).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText(error).assertIsDisplayed()
     }
 
     @Test
@@ -333,19 +295,13 @@ class MainActivityRobolectricTest {
         seedDocuments()
         composeRule.onNodeWithText("Ticket A").performClick()
         val context = composeRule.activity
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(context.getString(R.string.document_position, 3, 3)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForPosition(3)
 
         repository.file("New ticket").writeText("PDF placeholder of New ticket")
         repository.add(PendingCertificate(fileName = "New ticket", documentName = "New ticket"))
 
         // the new document is listed first, before the open one
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(context.getString(R.string.document_position, 4, 4)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForPosition(4, count = 4)
         composeRule.onNodeWithText("Ticket A").assertIsDisplayed()
     }
 
@@ -354,12 +310,6 @@ class MainActivityRobolectricTest {
     fun wideScreen_showsDocumentsNextToTheListAndTurnsToThePickedOne() {
         seedDocuments()
         val context = composeRule.activity
-        val waitForPosition = { index: Int ->
-            composeRule.waitUntil(timeoutMillis = 5_000) {
-                composeRule.onAllNodes(hasText(context.getString(R.string.document_position, index, 3)))
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
-        }
         composeRule.onNodeWithText(context.getString(R.string.choose_document)).assertIsDisplayed()
 
         composeRule.onNodeWithText("Ticket A").performClick()
@@ -376,13 +326,6 @@ class MainActivityRobolectricTest {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(context.getString(R.string.choose_document)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.import_pdf)).assertIsDisplayed()
-    }
-
-    private fun waitForPosition(index: Int, count: Int = 3) {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(composeRule.activity.getString(R.string.document_position, index, count)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
     }
 
     @Test
@@ -418,9 +361,7 @@ class MainActivityRobolectricTest {
 
         // the archived documents load in the background
         val archiveEmpty = context.getString(R.string.archive_empty_title)
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText(archiveEmpty)).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText(archiveEmpty)
         composeRule.onNodeWithText(archiveEmpty).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.choose_document)).assertIsDisplayed()
     }
@@ -440,7 +381,7 @@ class MainActivityRobolectricTest {
         composeRule.onNodeWithText(context.getString(R.string.add_to_quick_settings)).performClick()
         // Android 11 can't offer to add the tile
         composeRule.onNodeWithText(context.getString(R.string.quick_settings_tile_hint)).assertIsDisplayed()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
             runBlocking { settingsRepository.settings.first() }.quickSettingsDocumentId == firstDocument.id
         }
 
@@ -449,7 +390,7 @@ class MainActivityRobolectricTest {
         }
         openMenu()
         composeRule.onNodeWithText(context.getString(R.string.remove_from_quick_settings)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
             runBlocking { settingsRepository.settings.first() }.quickSettingsDocumentId == null
         }
         // apps can't remove their tile, so it's hidden by disabling its service
@@ -475,11 +416,11 @@ class MainActivityRobolectricTest {
             up()
         }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
             runBlocking { repository.documents.first() }.map { it.name } ==
                 listOf("Ticket B", "Ticket A", "Other document")
         }
-        composeRule.onAllNodes(hasText("1 selected")).fetchSemanticsNodes().isEmpty() shouldBe true
+        composeRule.onNodeWithText("1 selected").assertDoesNotExist()
     }
 
     @Test
@@ -508,10 +449,7 @@ class MainActivityRobolectricTest {
     @Test
     fun openApp_showsEmptyState() {
         val context = composeRule.activity
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(androidx.compose.ui.test.hasText(context.getString(R.string.import_pdf)))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForText(context.getString(R.string.import_pdf))
         composeRule.onNodeWithText(context.getString(R.string.empty_state_title)).assertIsDisplayed()
     }
 

@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalResources
@@ -127,7 +126,7 @@ fun AppRoot(
 
     // created outside of the locked branch, so the screens keep their state, e.g. the scroll position, while locked
     val entryDecorators: List<NavEntryDecorator<NavKey>> = listOf(
-        rememberSaveableStateHolderNavEntryDecorator(rememberSaveableStateHolder()),
+        rememberSaveableStateHolderNavEntryDecorator(),
         rememberViewModelStoreNavEntryDecorator(),
         remember { roundedWhileLeaving() },
     )
@@ -140,6 +139,23 @@ fun AppRoot(
             )
             return@CompositionLocalProvider
         }
+        val documentsScreen = @Composable { isArchive: Boolean ->
+            DocumentsScreen(
+                isArchive = isArchive,
+                settings = state.settings,
+                openDocumentId = openDocumentId,
+                onAddDocument = { documentPicker.launch(arrayOf(PDF_MIME_TYPE)) },
+                onOpenDocument = openDocument,
+                onOpenSettings = { backStack.add(SettingsRoute) },
+                onOpenAbout = { backStack.add(AboutRoute) },
+                onOpenArchive = openArchive,
+                onBack = {
+                    // a document shown next to the archive is above it
+                    backStack.removeAll { it is DetailsRoute }
+                    goBack()
+                },
+            )
+        }
         NavDisplay(
             backStack = backStack,
             onBack = goBack,
@@ -149,36 +165,8 @@ fun AppRoot(
             popTransitionSpec = { backTransition() },
             predictivePopTransitionSpec = { predictiveBackTransition(it) },
             entryProvider = entryProvider {
-                entry<DocumentsRoute>(metadata = listPaneMetadata) {
-                    DocumentsScreen(
-                        isArchive = false,
-                        settings = state.settings,
-                        openDocumentId = openDocumentId,
-                        onAddDocument = { documentPicker.launch(arrayOf(PDF_MIME_TYPE)) },
-                        onOpenDocument = openDocument,
-                        onOpenSettings = { backStack.add(SettingsRoute) },
-                        onOpenAbout = { backStack.add(AboutRoute) },
-                        onOpenArchive = openArchive,
-                        onBack = goBack,
-                    )
-                }
-                entry<ArchiveRoute>(metadata = listPaneMetadata) {
-                    DocumentsScreen(
-                        isArchive = true,
-                        settings = state.settings,
-                        openDocumentId = openDocumentId,
-                        onAddDocument = { documentPicker.launch(arrayOf(PDF_MIME_TYPE)) },
-                        onOpenDocument = openDocument,
-                        onOpenSettings = { backStack.add(SettingsRoute) },
-                        onOpenAbout = { backStack.add(AboutRoute) },
-                        onOpenArchive = openArchive,
-                        onBack = {
-                            // a document shown next to the archive is above it
-                            backStack.removeAll { it is DetailsRoute }
-                            goBack()
-                        },
-                    )
-                }
+                entry<DocumentsRoute>(metadata = listPaneMetadata) { documentsScreen(false) }
+                entry<ArchiveRoute>(metadata = listPaneMetadata) { documentsScreen(true) }
                 entry<DetailsRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
                     DocumentDetailsScreen(
                         vm = hiltViewModel<DocumentDetailsViewModel, DocumentDetailsViewModel.Factory>(
@@ -219,8 +207,6 @@ private fun PasswordDialog(vm: MainViewModel) {
         ),
         label = stringResource(R.string.dialog_password_protection_hint),
         isPassword = true,
-        // closes once the import succeeds, stays open on a wrong password
-        dismissOnConfirm = false,
         errorText = if (prompt.isWrongPassword) stringResource(R.string.wrong_password) else null,
         onConfirm = vm::onPasswordEntered,
         onDismiss = vm::onPasswordDialogDismissed,

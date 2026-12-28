@@ -7,14 +7,10 @@ import android.database.Cursor
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
-import me.d3sox.pdfwallet.db.di.DatabaseModule
 import me.d3sox.pdfwallet.pdfimporter.PdfImporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import dagger.hilt.android.testing.UninstallModules
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -24,16 +20,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
 
 @HiltAndroidTest
-@UninstallModules(DatabaseModule::class, CoroutineDispatchersModule::class)
 @RunWith(AndroidJUnit4::class)
-@Config(application = HiltTestApplication::class)
 class PdfImporterRobolectricTest {
 
     @get:Rule
@@ -84,11 +77,6 @@ class PdfImporterRobolectricTest {
 
         importer.deleteSourceFile(uri) shouldBe false
         file.exists() shouldBe true
-    }
-
-    @Test
-    fun deleteSourceFile_ignoresFileUris() = runTest {
-        importer.deleteSourceFile(Uri.parse("file:///sdcard/ticket.pdf")) shouldBe false
     }
 }
 

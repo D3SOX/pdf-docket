@@ -57,7 +57,6 @@ private val HANDLE_WIDTH = 4.dp
  * in portrait or the height in landscape, at most the fitted length. Double tapping the divider returns to it.
  */
 @Composable
-@Suppress("LongParameterList")
 internal fun SplitLayout(
     fraction: Float?,
     fitHeight: (width: Dp) -> Dp,
@@ -113,7 +112,6 @@ internal fun SplitLayout(
 }
 
 @Composable
-@Suppress("LongParameterList")
 private fun SplitHandle(
     sideBySide: Boolean,
     fraction: Float,
@@ -123,7 +121,6 @@ private fun SplitHandle(
     onSet: (Float) -> Unit,
     onReset: () -> Unit,
 ) {
-    val onDragState = rememberUpdatedState(onDrag)
     val onResetState = rememberUpdatedState(onReset)
     val description = stringResource(R.string.split_handle)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -138,7 +135,7 @@ private fun SplitHandle(
                 }
             )
             .draggable(
-                state = rememberDraggableState { onDragState.value(it) },
+                state = rememberDraggableState(onDrag),
                 orientation = if (sideBySide) Orientation.Horizontal else Orientation.Vertical,
                 // the first pane is on the right in right-to-left layouts
                 reverseDirection = sideBySide && rtl,

@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -73,11 +72,10 @@ private const val MAX_TAG_CHIPS = 3
 private val TAG_CHIP_MAX_WIDTH = 120.dp
 
 /**
- * A grid tile with a preview of the first page above the document name and tags,
- * or a list item with the preview next to them.
+ * A grid tile with the document name below a preview of the first page, which the tags and dates are shown on,
+ * or a list item with all of them next to the preview.
  */
 @Composable
-@Suppress("LongParameterList")
 fun DocumentTile(
     document: Document,
     loadThumbnail: suspend (String) -> Bitmap?,
@@ -164,7 +162,6 @@ fun DocumentTile(
 }
 
 @Composable
-@Suppress("LongParameterList")
 private fun RowScope.NameTagsAndActions(
     document: Document,
     onDialog: (DocumentDialog) -> Unit,
@@ -214,9 +211,6 @@ private fun RowScope.NameTagsAndActions(
     }
 }
 
-/**
- * The first [MAX_TAG_CHIPS] tags as chips, and how many more there are.
- */
 @Composable
 private fun TagChips(tags: List<Tag>, modifier: Modifier) {
     Column(
@@ -240,26 +234,19 @@ private fun TagChips(tags: List<Tag>, modifier: Modifier) {
 @Composable
 private fun DateChips(document: Document, modifier: Modifier, inRow: Boolean = false) {
     if (document.reminder == null && document.archiveAt == null) return
-    val chips = @Composable {
-        document.reminder?.let { ReminderChip(it, Modifier) }
-        document.archiveAt?.let { ArchiveDateChip(it, Modifier) }
-    }
-    if (inRow) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = modifier,
-        ) { chips() }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) { chips() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        maxItemsInEachRow = if (inRow) Int.MAX_VALUE else 1,
+        modifier = modifier,
+    ) {
+        document.reminder?.let { ReminderChip(it) }
+        document.archiveAt?.let { ArchiveDateChip(it) }
     }
 }
 
-/**
- * When the document reminds, with the time if there is one.
- */
 @Composable
-private fun ReminderChip(reminder: Reminder, modifier: Modifier) {
+private fun ReminderChip(reminder: Reminder) {
     val context = LocalContext.current
     val text = remember(reminder) {
         val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
@@ -272,16 +259,13 @@ private fun ReminderChip(reminder: Reminder, modifier: Modifier) {
         icon = R.drawable.notifications_24px,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         maxWidth = Dp.Infinity,
     )
 }
 
-/**
- * When the document gets archived automatically.
- */
 @Composable
-private fun ArchiveDateChip(archiveAt: Long, modifier: Modifier) {
+private fun ArchiveDateChip(archiveAt: Long) {
     val date = remember(archiveAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(archiveAt)) }
     val description = stringResource(R.string.archives_on, date)
     TagChip(
@@ -289,7 +273,7 @@ private fun ArchiveDateChip(archiveAt: Long, modifier: Modifier) {
         icon = R.drawable.event_upcoming_24px,
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         maxWidth = Dp.Infinity,
     )
 }
@@ -369,12 +353,8 @@ private fun NoteLine(note: String) {
     )
 }
 
-/**
- * The tag names in one line, each after its icon.
- */
 @Composable
 private fun TagsLine(tags: List<Tag>) {
-    val icons = tags.map { it.iconDrawable }.distinct()
     Text(
         text = buildAnnotatedString {
             tags.forEachIndexed { index, tag ->
@@ -384,9 +364,10 @@ private fun TagsLine(tags: List<Tag>) {
                 append(tag.name)
             }
         },
-        inlineContent = icons.associate { icon ->
-            icon.toString() to InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
-                Icon(painterResource(icon), contentDescription = null)
+        inlineContent = tags.associate { tag ->
+            val placeholder = Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)
+            tag.iconDrawable.toString() to InlineTextContent(placeholder) {
+                Icon(painterResource(tag.iconDrawable), contentDescription = null)
             }
         },
         style = MaterialTheme.typography.bodySmall,

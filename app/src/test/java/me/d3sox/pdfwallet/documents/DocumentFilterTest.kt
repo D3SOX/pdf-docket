@@ -10,10 +10,6 @@ import me.d3sox.pdfwallet.settings.SortOrder
 import me.d3sox.pdfwallet.settings.TagFilterMode
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import dagger.hilt.android.testing.UninstallModules
-import me.d3sox.pdfwallet.coroutines.dispatcher.di.CoroutineDispatchersModule
-import me.d3sox.pdfwallet.db.di.DatabaseModule
 import me.d3sox.pdfwallet.db.Tag
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -23,15 +19,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
 @HiltAndroidTest
-@UninstallModules(DatabaseModule::class, CoroutineDispatchersModule::class)
 @RunWith(AndroidJUnit4::class)
-@Config(application = HiltTestApplication::class)
 class DocumentFilterTest {
 
     @get:Rule
@@ -124,10 +117,8 @@ class DocumentFilterTest {
         filter.setQuery("a")
 
         filter.showArchiveOf("1.pdf")
-        filter.documentList.first().let {
-            it.archive shouldBe true
-            it.query shouldBe "a"
-        }
+        filter.documentList.first().archive shouldBe true
+        filter.query.value shouldBe "a"
 
         filter.showArchiveOf("2.pdf")
         filter.documentList.first().archive shouldBe false

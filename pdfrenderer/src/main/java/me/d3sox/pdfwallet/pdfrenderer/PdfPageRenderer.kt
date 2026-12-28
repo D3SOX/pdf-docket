@@ -21,43 +21,19 @@ private const val MAX_BITMAP_SIZE = 100 * 1024 * 1024
 private const val HEAP_SHARE_PER_BITMAP = 4
 private const val BYTES_PER_PIXEL = 4
 
-public object PdfRendererBuilder {
-    public fun create(
-        context: Context,
-        fileName: String,
-        renderContext: CoroutineDispatcher
-    ): me.d3sox.pdfwallet.pdfrenderer.PdfRenderer = PdfRendererImpl(
-        context = context,
-        fileName = fileName,
-        renderContext = renderContext
-    )
-}
-
-public interface PdfRenderer {
-    @Throws(Exception::class)
-    public suspend fun loadFile()
-    public suspend fun getPageCount(): Int
-    public fun close()
-    /** Renders the page at most [maxWidth] pixels wide, if given, which is cheaper than scaling it down later */
-    public suspend fun renderPage(pageIndex: Int, highResolution: Boolean, maxWidth: Int? = null): Bitmap?
-}
-
-private class PdfRendererImpl(
-    private val context: Context,
+/** Renders the pages of the app's file with the [fileName], which stays open from the first page until [close]. */
+public class PdfPageRenderer(
+    context: Context,
     fileName: String,
-    private val renderContext: CoroutineDispatcher,
-): me.d3sox.pdfwallet.pdfrenderer.PdfRenderer {
-
+    private val dispatcher: CoroutineDispatcher,
+) {
     private val file = File(context.filesDir, fileName)
-
-    private val activityManager: ActivityManager?
-        get() = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    private val isLowRamDevice = context.getSystemService(ActivityManager::class.java).isLowRamDevice
 
     private var renderer: PdfRenderer? = null
     private var fileDescriptor: ParcelFileDescriptor? = null
 
-    @Throws(Exception::class)
-    override suspend fun loadFile(): Unit = withContext(renderContext) {
+    public suspend fun loadFile(): Unit = withContext(dispatcher) {
         // Loading again would otherwise leak the previous file descriptor
         close()
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -65,35 +41,38 @@ private class PdfRendererImpl(
         renderer = PdfRenderer(descriptor).also { it.openPage(0).use { } }
     }
 
-    override suspend fun getPageCount(): Int = withContext(renderContext) {
-        if (renderer == null) {
-            try {
-                loadFile()
-            }
-            catch (ignore: Exception) {}
-            if (!isActive) return@withContext 0
+    /** Returns 0 if the file can't be opened. */
+    public suspend fun getPageCount(): Int = withContext(dispatcher) {
+        try {
+            if (renderer == null) loadFile()
+            renderer?.pageCount ?: 0
+        } catch (_: Exception) {
+            0
         }
-        renderer?.pageCount ?: 0
     }
 
-    override fun close() {
+    public fun close() {
         try {
             renderer?.use {}
             fileDescriptor?.use {}
-        } catch (ignore: Exception) {}
+        } catch (_: Exception) {}
         renderer = null
         fileDescriptor = null
     }
 
-    override suspend fun renderPage(
+    /** Renders the page at most [maxWidth] pixels wide, if given, which is cheaper than scaling it down later */
+    public suspend fun renderPage(
         pageIndex: Int,
         highResolution: Boolean,
-        maxWidth: Int?,
-    ): Bitmap? = withContext(renderContext) {
+        maxWidth: Int? = null,
+    ): Bitmap? = withContext(dispatcher) {
         // e.g. a file or page that can't be opened, or too little memory even for the smaller bitmap
         try {
             if (renderer == null) loadFile()
-            renderer?.openPage(pageIndex)?.renderAndClose(highResolution, maxWidth) { isActive }
+            renderer?.openPage(pageIndex)?.use { page ->
+                // rendering can't be interrupted
+                if (isActive) page.render(highResolution, maxWidth) else null
+            }
         } catch (_: Exception) {
             null
         } catch (_: OutOfMemoryError) {
@@ -101,17 +80,10 @@ private class PdfRendererImpl(
         }
     }
 
-    private fun PdfRenderer.Page.renderAndClose(
-        highResolution: Boolean,
-        maxWidth: Int?,
-        isActive: () -> Boolean,
-    ): Bitmap? = use {
-        if (!isActive()) return@use null
-        val bitmap = createBitmap(highResolution, maxWidth)
-        if (!isActive()) return@use null
-        render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        bitmap
-    }
+    private fun PdfRenderer.Page.render(highResolution: Boolean, maxWidth: Int?): Bitmap =
+        createBitmap(highResolution, maxWidth).also {
+            render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        }
 
     // Before Android 8, bitmaps count against the app's Java heap, so large pages could run out of memory
     private val maxBitmapSize: Int =
@@ -121,10 +93,9 @@ private class PdfRendererImpl(
             MAX_BITMAP_SIZE
         }
 
-    @Suppress("SwallowedException")
     private fun PdfRenderer.Page.createBitmap(highResolution: Boolean, maxWidth: Int?): Bitmap {
         val multiplier = when {
-            activityManager?.isLowRamDevice != false -> 1
+            isLowRamDevice -> 1
             highResolution -> IMPROVED_PDF_RESOLUTION_MULTIPLIER
             else -> REGULAR_PDF_RESOLUTION_MULTIPLIER
         }
@@ -135,7 +106,7 @@ private class PdfRendererImpl(
         )
         val bitmap = try {
             createScaledBitmap(min(multiplier.toDouble(), maxScale))
-        } catch (e: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             createScaledBitmap(min(1.0, maxScale))
         }
 

@@ -4,8 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
 import me.d3sox.pdfwallet.barcode.BarcodeRenderer
-import me.d3sox.pdfwallet.pdfrenderer.PdfRenderer
-import me.d3sox.pdfwallet.pdfrenderer.PdfRendererBuilder
+import me.d3sox.pdfwallet.pdfrenderer.PdfPageRenderer
 import me.d3sox.pdfwallet.settings.BarcodeSearchMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +47,6 @@ data class BarcodeScan(
     val hasSeveralBarcodesPerPage: Boolean
         get() = barcodes.groupingBy { it.pageIndex }.eachCount().any { it.value > 1 }
 
-    /** Whether there are other barcodes to choose from than the shown ones */
     val hasChoice: Boolean
         get() = found.size > 1
 }
@@ -172,13 +170,13 @@ class DocumentRenderer @Inject constructor(
      * Opening a document parses it, so its renderer is shared while it's in use and stays open afterwards,
      * until another document's renderer is done, e.g. for the next page or thumbnail of the same document.
      */
-    private suspend fun <T> withRenderer(id: String, block: suspend (PdfRenderer) -> T): T {
+    private suspend fun <T> withRenderer(id: String, block: suspend (PdfPageRenderer) -> T): T {
         // set where it's counted, as cancellation can discard the result of withContext
         var open: OpenRenderer? = null
         return try {
             val renderer = withContext(renderDispatcher) {
                 renderers.getOrPut(id) {
-                    OpenRenderer(PdfRendererBuilder.create(context, fileName = id, renderContext = renderDispatcher))
+                    OpenRenderer(PdfPageRenderer(context, fileName = id, dispatcher = renderDispatcher))
                 }.also {
                     it.users++
                     open = it
@@ -198,7 +196,7 @@ class DocumentRenderer @Inject constructor(
         }
     }
 
-    private class OpenRenderer(val renderer: PdfRenderer) {
+    private class OpenRenderer(val renderer: PdfPageRenderer) {
         var users = 0
     }
 }

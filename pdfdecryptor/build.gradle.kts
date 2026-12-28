@@ -5,7 +5,6 @@ plugins {
 android.namespace = "me.d3sox.pdfwallet.pdfdecryptor"
 
 dependencies {
-    implementation(project(":coroutines"))
     implementation(libs.com.tom.roush.pdfbox.android)
 
     // The bouncy castle libs are generally only transitive dependencies through pdfbox and only indirectly needed in this app

@@ -13,5 +13,5 @@ style:
   MagicNumber:
     ignorePropertyDeclaration: true
     ignoreAnnotated: ['Composable']
-  UnusedPrivateMember:
-    ignoreAnnotated: ['Preview']
+  UnusedImports:
+    active: true
