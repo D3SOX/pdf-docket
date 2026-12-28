@@ -18,6 +18,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,6 +54,8 @@ class BackupRepository @Inject constructor(
     private val certificateDao: CertificateDao,
     private val tagDao: TagDao,
 ) {
+
+    private val restores = Mutex()
 
     suspend fun export(uri: Uri, password: String): Unit = withContext(dispatcher) {
         // e.g. a file that was deleted outside of the app, which would otherwise fail the whole backup
@@ -89,8 +93,11 @@ class BackupRepository @Inject constructor(
      * @throws NewerBackupException if the backup needs a newer version of the app
      * @throws org.bouncycastle.crypto.io.InvalidCipherTextIOException if the password is wrong
      */
+    // one at a time, two would write the same files
+    suspend fun restore(uri: Uri, password: String): Int = restores.withLock { decryptAndRestore(uri, password) }
+
     // opening a document from outside closes the settings, which would otherwise stop halfway
-    suspend fun restore(uri: Uri, password: String): Int = withContext(dispatcher + NonCancellable) {
+    private suspend fun decryptAndRestore(uri: Uri, password: String): Int = withContext(dispatcher + NonCancellable) {
         // it would delete the files restored meanwhile
         documentRepository.deleteOrphanedFiles()
         // the content can only be trusted once it was decrypted completely

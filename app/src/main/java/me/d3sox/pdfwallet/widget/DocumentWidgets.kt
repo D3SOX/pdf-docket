@@ -40,6 +40,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.sqrt
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -78,12 +79,13 @@ class DocumentWidgets @Inject constructor(
 
     fun isDocumentWidget(widgetId: Int): Boolean = manager.getAppWidgetInfo(widgetId)?.provider == component
 
-    /** Returns once the document is saved, as searching it for the widget's barcode can take a while */
+    /** Returns once the widget opens the document, searching it for the widget's barcode can take a while longer. */
     suspend fun setDocument(widgetId: Int, documentId: String) {
         withContext(dispatcher) {
             // written right away, the process may stop once the widget is added
             documentIds.edit(commit = true) { putString(widgetId.toString(), documentId) }
         }
+        update(intArrayOf(widgetId), barcodeSearchBudget = Duration.ZERO)
         scope.launch { update(intArrayOf(widgetId)) }
     }
 
@@ -127,9 +129,9 @@ class DocumentWidgets @Inject constructor(
     }
 
     // one at a time, so an update that started before the app lock was turned on can't show a preview afterwards
-    suspend fun update(widgetIds: IntArray) = updates.withLock {
+    suspend fun update(widgetIds: IntArray, barcodeSearchBudget: Duration = BARCODE_SEARCH_BUDGET) = updates.withLock {
         val requireAuthentication = settingsRepository.settings.first().requireAuthentication
-        val searchDeadline = TimeSource.Monotonic.markNow() + BARCODE_SEARCH_BUDGET
+        val searchDeadline = TimeSource.Monotonic.markNow() + barcodeSearchBudget
         widgetIds.forEach { widgetId ->
             // still being added, until a document is picked
             val documentId = withContext(dispatcher) { documentIds.getString(widgetId.toString(), null) }

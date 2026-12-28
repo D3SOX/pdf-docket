@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,15 @@ fun AssignTagsDialog(
     onDismiss: () -> Unit,
 ) {
     var changes by rememberSaveable { mutableStateOf(emptyMap<Long, Boolean>()) }
+    // the names of tags created here, which get checked once they are in the list
+    var createdNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(tags, createdNames) {
+        val created = tags.filter { it.name in createdNames }
+        if (created.isNotEmpty()) {
+            changes = changes + created.associate { it.id to true }
+            createdNames = createdNames - created.map { it.name }.toSet()
+        }
+    }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -115,7 +125,10 @@ fun AssignTagsDialog(
         TagEditorDialog(
             title = stringResource(R.string.add_tag_dialog_text),
             takenNames = tags.map { it.name },
-            onConfirm = onCreateTag,
+            onConfirm = { name, icon ->
+                createdNames = createdNames + name
+                onCreateTag(name, icon)
+            },
             onDismiss = { showCreateDialog = false },
         )
     }

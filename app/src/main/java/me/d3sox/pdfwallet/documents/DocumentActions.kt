@@ -154,7 +154,7 @@ fun DocumentDialogHost(
             tags = tags,
             documents = listOf(document),
             onConfirm = { added, removed -> editor.updateTags(listOf(document.id), added, removed) },
-            onCreateTag = { name, icon -> editor.createTag(name, icon, assignTo = document) },
+            onCreateTag = editor::createTag,
             onDismiss = onDismiss,
         )
         DocumentDialog.Kind.REMINDER -> ReminderDialog(

@@ -56,11 +56,7 @@ class DocumentEditor @Inject constructor(
         repository.updateTags(ids, addedTagIds, removedTagIds)
     }
 
-    fun createTag(name: String, icon: TagIcon?, assignTo: Document? = null) = scope.launch {
-        val tagId = repository.createTag(name, icon?.name)
-        // only adds the tag, the document's tags may have changed since
-        if (assignTo != null && tagId > 0) repository.updateTags(listOf(assignTo.id), setOf(tagId), emptySet())
-    }
+    fun createTag(name: String, icon: TagIcon?) = scope.launch { repository.createTag(name, icon?.name) }
 
     fun updateTag(tag: Tag, name: String, icon: TagIcon?) = scope.launch {
         repository.updateTag(tag.copy(name = name, icon = icon?.name))
