@@ -108,11 +108,15 @@ fun AssignTagsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val validChanges = changes.filterKeys { id -> tags.any { it.id == id } }
-                onConfirm(validChanges.filterValues { it }.keys, validChanges.filterValues { !it }.keys)
-                onDismiss()
-            }) { Text(stringResource(R.string.save)) }
+            TextButton(
+                onClick = {
+                    val validChanges = changes.filterKeys { id -> tags.any { it.id == id } }
+                    onConfirm(validChanges.filterValues { it }.keys, validChanges.filterValues { !it }.keys)
+                    onDismiss()
+                },
+                // a tag that isn't in the list yet couldn't be assigned
+                enabled = createdNames.isEmpty(),
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
             Row {
